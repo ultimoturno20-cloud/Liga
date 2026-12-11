@@ -33,3 +33,20 @@ export async function checkIn(eventId: string, code: string) {
   if (error) return { error: error.message };
   return { ok: true };
 }
+
+export async function saveDecklist(eventId: string, archetype: string, list: string) {
+  const user = await getCurrentUser();
+  if (!user?.playerId) return { error: "Tenés que iniciar sesión" };
+  const a = archetype.trim().replace(/\s+/g, " ");
+  if (!a) return { error: "Poné el nombre del mazo" };
+  if (a.length > 60) return { error: "El nombre del mazo es muy largo" };
+  if (list.length > 6000) return { error: "La lista es muy larga" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("decklists").upsert(
+    { event_id: eventId, player_id: user.playerId, archetype: a, list: list.trim() || null, updated_at: new Date().toISOString() },
+    { onConflict: "event_id,player_id" },
+  );
+  if (error) return { error: error.message.includes("row-level security") ? "La fecha ya terminó o no estás anotado" : error.message };
+  revalidatePath(`/jugadores/${user.playerId}`);
+  return { ok: true };
+}

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
+import { PlayerLink } from "@/components/PlayerLink";
 import { matchStatus, useCountdown, useEventLive, type LiveSnapshot } from "@/components/useEventLive";
 import { standings, type Result } from "@/lib/swiss";
 import type { EventRow, LeagueKind, Match } from "@/lib/types";
@@ -102,8 +103,8 @@ export function LiveEvent(props: {
                   return (
                     <tr key={m.id + (flash ? "-f" : "")} className={`${m.player1_id === me || m.player2_id === me ? "mine" : ""} ${flash ? "flash" : ""}`}>
                       <td data-l="Mesa">{m.table_number ?? "-"}</td>
-                      <td data-l="Jugador 1">{name.get(m.player1_id)} <span className="note">{rec.get(m.player1_id)?.points ?? 0} pts</span></td>
-                      <td data-l="Jugador 2">{m.player2_id ? <>{name.get(m.player2_id)} <span className="note">{rec.get(m.player2_id)?.points ?? 0} pts</span></> : "Bye"}</td>
+                      <td data-l="Jugador 1"><PlayerLink id={m.player1_id} name={name.get(m.player1_id) ?? ""} /> <span className="note">{rec.get(m.player1_id)?.points ?? 0} pts</span></td>
+                      <td data-l="Jugador 2">{m.player2_id ? <><PlayerLink id={m.player2_id} name={name.get(m.player2_id) ?? ""} /> <span className="note">{rec.get(m.player2_id)?.points ?? 0} pts</span></> : "Bye"}</td>
                       <td data-l="Estado"><span className={`pill ${c} ${flash ? "new" : ""}`}>{t}</span></td>
                     </tr>
                   );
@@ -220,7 +221,7 @@ function MyHistory({ me, matches, roundNo, name, current }: {
             return (
               <tr key={m.id}>
                 <td>{roundNo.get(m.round_id)}</td>
-                <td>{opp ? name.get(opp) : "-"}</td>
+                <td>{opp ? <PlayerLink id={opp} name={name.get(opp) ?? ""} /> : "-"}</td>
                 <td><span className={`pill ${m.result === "tie" ? "wait" : won ? "ok" : "bad"}`}>{m.confirmed || !m.player2_id ? label : "A confirmar"}</span></td>
               </tr>
             );

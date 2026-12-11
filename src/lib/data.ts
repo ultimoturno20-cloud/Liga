@@ -4,6 +4,7 @@ import { createClient } from "./supabase/server";
 import { isConfigured } from "./supabase/env";
 import type { CurrentUser, EventRow, League, Match, Player, Round } from "./types";
 import { standings, type MatchLike } from "./swiss";
+import type { PlayedMatch } from "./stats";
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!isConfigured) return null;
@@ -106,4 +107,29 @@ export function eventStandings(snapshot: Awaited<ReturnType<typeof getEventSnaps
     snapshot.players.map((p) => ({ id: p.id, name: p.display_name, dropped: p.dropped })),
     toMatchLike(snapshot.matches, snapshot.rounds),
   );
+}
+
+type MatchRow = { event_id: string; player1_id: string; player2_id: string | null; result: Match["result"]; confirmed: boolean; rounds: { number: number } | null };
+
+function toPlayed(rows: MatchRow[]): PlayedMatch[] {
+  return rows
+    .filter((m) => m.player2_id === null || m.confirmed)
+    .map((m) => ({ eventId: m.event_id, round: m.rounds?.number ?? 0, p1: m.player1_id, p2: m.player2_id, result: m.result }));
+}
+
+const MATCH_COLS = "event_id, player1_id, player2_id, result, confirmed, rounds(number)";
+
+/** Partidas confirmadas (y byes) de un jugador. */
+export async function getPlayerMatches(playerId: string): Promise<PlayedMatch[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("matches").select(MATCH_COLS).or(`player1_id.eq.${playerId},player2_id.eq.${playerId}`);
+  return toPlayed((data ?? []) as unknown as MatchRow[]);
+}
+
+/** Partidas confirmadas (y byes) de varias fechas. */
+export async function getEventsMatches(eventIds: string[]): Promise<PlayedMatch[]> {
+  if (!eventIds.length) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.from("matches").select(MATCH_COLS).in("event_id", eventIds);
+  return toPlayed((data ?? []) as unknown as MatchRow[]);
 }

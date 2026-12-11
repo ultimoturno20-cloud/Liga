@@ -1,9 +1,13 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import Link from "next/link";
 import { LeagueTag } from "@/components/LeagueTag";
+import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser, getEventSnapshot, getLeague, getLeagueEvents, pickCurrentEvent } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
+import { DeckForm } from "./DeckForm";
 import { LiveEvent } from "./LiveEvent";
+import { ShareTop8 } from "./ShareTop8";
 
 export default function LeaguePage({ params }: PageProps<"/ligas/[id]">) {
   return (
@@ -30,10 +34,31 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
       </h1>
     </div>
   );
-  if (!event) return <div className="hero">{head}</div>;
+  const lastFinished = events.filter((e) => e.status === "finished").at(-1);
+  const links = (
+    <div className="links">
+      <Link className="btn" href={`/ligas/${league.id}/tabla`}>Tabla de la liga</Link>
+      <Link className="btn" href={`/ligas/${league.id}/mazos`}>Mazos más jugados</Link>
+      {lastFinished && <ShareTop8 eventId={lastFinished.id} title={`${league.name}, fecha ${lastFinished.number}`} />}
+    </div>
+  );
+  if (!event) return <><div className="hero">{head}</div>{links}</>;
 
   const snap = await getEventSnapshot(event.id);
+  const meIn = user?.playerId && event.status !== "finished" && snap.players.some((p) => p.id === user.playerId && !p.dropped);
+  let deck: { archetype: string; list: string | null } | null = null;
+  let suggestions: string[] = [];
+  if (meIn) {
+    const supabase = await createClient();
+    const [{ data: mine }, { data: known }] = await Promise.all([
+      supabase.from("decklists").select("archetype, list").eq("event_id", event.id).eq("player_id", user!.playerId!).maybeSingle(),
+      supabase.from("decklists").select("archetype").limit(500),
+    ]);
+    deck = mine;
+    suggestions = [...new Set((known ?? []).map((k) => k.archetype as string))].sort();
+  }
   return (
+    <>
     <LiveEvent
       head={head}
       league={{ id: league.id, kind: league.kind, bestOf: league.best_of }}
@@ -52,5 +77,14 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         matches: snap.matches,
       }}
     />
+    {meIn && (
+      <section className="card" style={{ marginTop: 20 }}>
+        <h3>Tu mazo para la fecha {event.number}</h3>
+        <p className="note">Solo lo ven vos y el organizador hasta que termine la fecha. Después aparece en las estadísticas de mazos.</p>
+        <DeckForm eventId={event.id} archetype={deck?.archetype ?? ""} list={deck?.list ?? ""} suggestions={suggestions} />
+      </section>
+    )}
+    {links}
+    </>
   );
 }

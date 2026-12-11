@@ -137,3 +137,14 @@ fieldset{border:0;padding:0;margin:0}
 .lcards>*{animation:up .5s cubic-bezier(.2,.8,.2,1) both}
 .lcards>*:nth-child(2){animation-delay:70ms}.lcards>*:nth-child(3){animation-delay:140ms}.lcards>*:nth-child(4){animation-delay:210ms}
 .row.acts{flex-wrap:nowrap;gap:6px}.row.acts button{flex:none;padding:0 12px;min-width:48px}
+.plink{color:inherit;text-decoration:none;border-bottom:1px dashed rgba(255,255,255,.25);transition:color .2s,border-color .2s}
+.plink:hover{color:#fff;border-color:var(--red)}
+.pos.podium{color:var(--yel)}
+.deckform{display:grid;gap:12px}
+.okmsg{color:var(--ok);font-size:14px;font-weight:600}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+.decks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.decks summary{display:flex;gap:12px;align-items:center;cursor:pointer;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);list-style:none;transition:border-color .2s}
+.decks summary::-webkit-details-marker{display:none}
+.decks summary:hover,.decks details[open] summary{border-color:var(--red)}
+.decklist{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0 0;max-height:360px;overflow:auto}

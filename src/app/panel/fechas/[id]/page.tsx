@@ -23,10 +23,14 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const { data } = await supabase.from("events").select("*, leagues(*)").eq("id", id).maybeSingle();
   if (!data) notFound();
   const event = data as EventRow & { checkin_code: string; leagues: League };
-  const [snap, { data: all }] = await Promise.all([
+  const [snap, { data: all }, { data: decks }] = await Promise.all([
     getEventSnapshot(id),
     supabase.from("players").select("id, display_name").order("display_name"),
+    supabase.from("decklists").select("player_id, archetype").eq("event_id", id),
   ]);
+  const deckOf = new Map((decks ?? []).map((d) => [d.player_id, d.archetype as string]));
+  const deckCount = new Map<string, number>();
+  for (const a of deckOf.values()) deckCount.set(a, (deckCount.get(a) ?? 0) + 1);
   return (
     <>
       <div className="hero">
@@ -38,7 +42,10 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
             Fecha {event.number} <LeagueTag kind={event.leagues.kind} />
           </h1>
         </div>
-        <Link className="btn" href={`/tv/${id}`} target="_blank">Pantalla para TV</Link>
+        <div className="row">
+          <Link className="btn" href={`/tv/${id}`} target="_blank">Pantalla para TV</Link>
+          {event.status === "finished" && <a className="btn pri" href={`/compartir/${id}/top8`} target="_blank">Imagen del top 8</a>}
+        </div>
       </div>
       <EventControl
         event={{ id, status: event.status, total_rounds: event.total_rounds, checkin_code: event.checkin_code, ends: null }}
@@ -49,6 +56,17 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           matches: snap.matches,
         }}
       />
+      <section className="card" style={{ marginTop: 20 }}>
+        <h3>Mazos cargados ({deckOf.size} de {snap.players.length})</h3>
+        <p className="note">Los jugadores cargan su mazo desde la página de la liga. Se publican cuando cerrás la fecha.</p>
+        {deckOf.size ? (
+          <div className="row">
+            {[...deckCount.entries()].sort((a, b) => b[1] - a[1]).map(([a, n]) => (
+              <span key={a} className="pill">{a} · {n}</span>
+            ))}
+          </div>
+        ) : <p className="empty">Nadie cargó su mazo todavía.</p>}
+      </section>
     </>
   );
 }
