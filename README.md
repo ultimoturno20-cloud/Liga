@@ -4,7 +4,7 @@ Plataforma de las ligas de Pokémon TCG de Ultimo Turno: la liga presencial de l
 
 ## Qué hace
 
-- **Cuentas.** Registro con email o Google. El rol (jugador u organizador) depende de la cuenta.
+- **Cuentas.** Registro con email. El rol (jugador u organizador) depende de la cuenta.
 - **Ligas.** Ligas en curso, próximas y anteriores, con inscripción.
 - **En vivo.** Ronda actual, mesa, rival y reloj. Los jugadores reportan su resultado desde el celular y todo se actualiza solo (Supabase Realtime).
 - **Rondas suizas.** Emparejamiento por puntos sin revanchas, bye automático, rondas sugeridas según TOM (configurables por liga), mejor de 1 o de 3.

@@ -48,13 +48,6 @@ export function LoginForm() {
     setBusy(false);
   }
 
-  async function google() {
-    await createClient().auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
-    });
-  }
-
   return (
     <div className="login card">
       <h2>{mode === "login" ? "Entrá a la liga" : "Creá tu cuenta"}</h2>
@@ -99,7 +92,6 @@ export function LoginForm() {
           {mode === "login" ? "Entrar" : "Crear cuenta"}
         </button>
       </form>
-      <button onClick={google}>Seguir con Google</button>
       <p className="note" style={{ margin: 0 }}>
         {mode === "login" ? "¿No tenés cuenta? " : "¿Ya tenés cuenta? "}
         <a
