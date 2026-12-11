@@ -1,0 +1,210 @@
+"use client";
+import QRCode from "qrcode";
+import { useEffect, useState, useTransition } from "react";
+import { matchStatus, useCountdown, useEventLive, type LiveSnapshot } from "@/components/useEventLive";
+import { RESULT_LABEL } from "@/lib/format";
+import type { Result } from "@/lib/swiss";
+import { parseTdf, type TomTournament } from "@/lib/tom";
+import { addPlayer, closeEvent, confirmMatch, generateRound, importTom, setEventStatus, setPlayerFlag } from "../../actions";
+
+type Ev = { id: string; status: string; total_rounds: number | null; checkin_code: string; ends: string | null };
+
+export function EventControl({ event, allPlayers, initial }: {
+  event: Ev;
+  allPlayers: { id: string; display_name: string }[];
+  initial: LiveSnapshot;
+}) {
+  const live = useEventLive(event.id, initial);
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<string | null>(null);
+  const name = new Map(live.players.map((p) => [p.id, p.display_name]));
+  const round = live.rounds.at(-1);
+  const timer = useCountdown(round?.ends_at);
+  const current = live.matches
+    .filter((m) => m.round_id === round?.id)
+    .sort((a, b) => (a.table_number ?? 999) - (b.table_number ?? 999));
+  const open = current.filter((m) => m.player2_id && !m.confirmed);
+  const total = event.total_rounds;
+  const lastDone = round && open.length === 0;
+  const isLast = !!round && !!total && round.number >= total;
+  const run = (f: () => Promise<{ error?: string } | { ok: boolean } | void>, ok?: string) =>
+    start(async () => {
+      const r = await f();
+      setMsg(r && "error" in r && r.error ? r.error : (ok ?? null));
+    });
+
+  return (
+    <div className="grid">
+      <div>
+        <section className="card">
+          <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+            <h3>
+              {round ? `Ronda ${round.number}${total ? ` de ${total}` : ""}` : "Antes de empezar"}
+              {event.status === "finished" && " · fecha cerrada"}
+            </h3>
+            {round && event.status === "running" && <span className={`timer ${timer.low ? "low" : ""}`} style={{ fontSize: 32 }}>{timer.text}</span>}
+          </div>
+          <p className="note">
+            {round ? `${current.length - open.length} de ${current.length} mesas terminadas.` : `${live.players.filter((p) => p.checked_in).length} jugadores con check-in.`}
+          </p>
+          <div className="row">
+            {event.status === "scheduled" && (
+              <button disabled={pending} onClick={() => run(() => setEventStatus(event.id, "checkin"), "Check-in abierto")}>Abrir check-in</button>
+            )}
+            {event.status !== "finished" && !isLast && (!round || lastDone) && (
+              <button className="pri" disabled={pending} onClick={() => run(() => generateRound(event.id), "Ronda publicada: los jugadores ya ven su mesa")}>
+                Generar ronda {(round?.number ?? 0) + 1}
+              </button>
+            )}
+            {event.status !== "finished" && isLast && lastDone && (
+              <button className="pri" disabled={pending} onClick={() => run(() => closeEvent(event.id), "Fecha cerrada: puestos y créditos asignados")}>
+                Cerrar fecha y asignar créditos
+              </button>
+            )}
+          </div>
+          {msg && <p className="note" role="status">{msg}</p>}
+        </section>
+
+        {round && (
+          <section className="card">
+            <h3>Resultados de la ronda</h3>
+            <table className="stack">
+              <thead><tr><th>Mesa</th><th>Partida</th><th>Reportes</th><th>Acción</th></tr></thead>
+              <tbody>
+                {current.map((m) => {
+                  const [c, t] = matchStatus(m);
+                  const agree = m.report1 && m.report1 === m.report2;
+                  return (
+                    <tr key={m.id} className={live.changed.has(m.id) ? "flash" : ""}>
+                      <td data-l="Mesa">{m.table_number ?? "-"}</td>
+                      <td data-l="Partida">{name.get(m.player1_id)} vs {m.player2_id ? name.get(m.player2_id) : "Bye"}</td>
+                      <td data-l="Reportes">
+                        {m.confirmed ? (
+                          <span className="pill ok">{m.player2_id ? RESULT_LABEL[m.result!] : "Bye"}</span>
+                        ) : (
+                          <>
+                            <span className={`pill ${c}`}>{t}</span>{" "}
+                            {m.report1 && <span className="note">J1: {RESULT_LABEL[m.report1]} </span>}
+                            {m.report2 && <span className="note">J2: {RESULT_LABEL[m.report2]}</span>}
+                          </>
+                        )}
+                      </td>
+                      <td data-l="Acción">
+                        {m.player2_id && event.status !== "finished" && (
+                          <div className="row acts">
+                            {agree && !m.confirmed && (
+                              <button className="pri" disabled={pending} onClick={() => run(() => confirmMatch(m.id, m.report1!))}>Confirmar</button>
+                            )}
+                            {(["p1", "tie", "p2"] as Result[]).map((r) => (
+                              <button key={r} disabled={pending} onClick={() => run(() => confirmMatch(m.id, r))} aria-pressed={m.confirmed && m.result === r}>
+                                {r === "p1" ? "J1" : r === "p2" ? "J2" : "Empate"}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        <section className="card">
+          <h3>Jugadores ({live.players.length})</h3>
+          <table>
+            <thead><tr><th>Jugador</th><th>Check-in</th><th>Drop</th></tr></thead>
+            <tbody>
+              {live.players
+                .slice()
+                .sort((a, b) => a.display_name.localeCompare(b.display_name, "es"))
+                .map((p) => (
+                  <tr key={p.id}>
+                    <td>{p.display_name}</td>
+                    <td><input type="checkbox" aria-label={`Check-in de ${p.display_name}`} checked={p.checked_in} disabled={pending} onChange={(e) => run(() => setPlayerFlag(event.id, p.id, "checked_in", e.target.checked))} style={{ width: 24, minHeight: 24 }} /></td>
+                    <td><input type="checkbox" aria-label={`Drop de ${p.display_name}`} checked={p.dropped} disabled={pending} onChange={(e) => run(() => setPlayerFlag(event.id, p.id, "dropped", e.target.checked))} style={{ width: 24, minHeight: 24 }} /></td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+          <form action={(f) => run(() => addPlayer(event.id, f))} className="form" style={{ marginTop: 14 }}>
+            <label>
+              Agregar jugador registrado
+              <select id="player_id" name="player_id" defaultValue="">
+                <option value="">Elegir…</option>
+                {allPlayers.filter((p) => !name.has(p.id)).map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
+              </select>
+            </label>
+            <label>o jugador nuevo sin cuenta<input id="new_name" name="new_name" placeholder="Nombre" /></label>
+            <button disabled={pending}>Agregar</button>
+          </form>
+        </section>
+      </div>
+
+      <div>
+        {event.status !== "finished" && <CheckinQr eventId={event.id} code={event.checkin_code} />}
+        {!round && <TomImport onImport={(t) => run(() => importTom(event.id, t), "Importado desde TOM. Revisá y cerrá la fecha.")} pending={pending} />}
+      </div>
+    </div>
+  );
+}
+
+function CheckinQr({ eventId, code }: { eventId: string; code: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    const u = `${location.origin}/checkin/${eventId}?code=${code}`;
+    QRCode.toDataURL(u, { margin: 1, width: 480 }).then((img) => {
+      setSrc(img);
+      setUrl(u);
+    });
+  }, [eventId, code]);
+  return (
+    <section className="card" style={{ margin: 0 }}>
+      <h3>Check-in con QR</h3>
+      <p className="note">Imprimilo o mostralo en la mesa. Cada jugador lo escanea con su celular y queda anotado.</p>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {src && <img className="qr" src={src} alt="Código QR de check-in" />}
+      <p className="note">Código manual: <b style={{ fontSize: 20, color: "var(--yel)" }}>{code}</b></p>
+      <p className="note" style={{ wordBreak: "break-all" }}>{url}</p>
+    </section>
+  );
+}
+
+function TomImport({ onImport, pending }: { onImport: (t: TomTournament) => void; pending: boolean }) {
+  const [t, setT] = useState<TomTournament | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <section className="card">
+      <h3>Importar desde TOM</h3>
+      <p className="note">Subí el archivo .tdf que guarda TOM. Se cargan jugadores (por Player ID), rondas y resultados.</p>
+      <div className="drop">
+        <input
+          type="file"
+          id="tdf"
+          accept=".tdf,.xml"
+          aria-label="Archivo de TOM"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            try {
+              setT(parseTdf(await f.text()));
+              setErr(null);
+            } catch (x) {
+              setT(null);
+              setErr(x instanceof Error ? x.message : "No se pudo leer el archivo.");
+            }
+          }}
+        />
+      </div>
+      {err && <p className="err">{err}</p>}
+      {t && (
+        <>
+          <p><b>{t.name}</b>: {t.players.length} jugadores, {t.rounds} rondas, {t.matches.length} partidas.</p>
+          <button className="pri" disabled={pending} onClick={() => onImport(t)}>Importar a esta fecha</button>
+        </>
+      )}
+    </section>
+  );
+}

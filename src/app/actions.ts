@@ -1,0 +1,35 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/data";
+import type { Result } from "@/lib/swiss";
+
+export async function toggleMembership(leagueId: string, join: boolean) {
+  const user = await getCurrentUser();
+  if (!user?.playerId) throw new Error("Tenés que iniciar sesión");
+  const supabase = await createClient();
+  const q = join
+    ? supabase.from("league_members").insert({ league_id: leagueId, player_id: user.playerId })
+    : supabase.from("league_members").delete().eq("league_id", leagueId).eq("player_id", user.playerId);
+  const { error } = await q;
+  if (error) throw new Error(error.message);
+  revalidatePath("/ligas");
+}
+
+export async function reportResult(matchId: string, result: Result) {
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Tenés que iniciar sesión");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("report_result", { p_match: matchId, p_result: result });
+  if (error) return { error: error.message };
+  return { ok: true };
+}
+
+export async function checkIn(eventId: string, code: string) {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Tenés que iniciar sesión" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("check_in", { p_event: eventId, p_code: code });
+  if (error) return { error: error.message };
+  return { ok: true };
+}
