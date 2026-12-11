@@ -50,3 +50,25 @@ export async function saveDecklist(eventId: string, archetype: string, list: str
   revalidatePath(`/jugadores/${user.playerId}`);
   return { ok: true };
 }
+
+export async function savePushSubscription(sub: { endpoint: string; keys: { p256dh: string; auth: string } }) {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Tenés que iniciar sesión" };
+  if (!/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) return { error: "Suscripción inválida" };
+  const supabase = await createClient();
+  // Si el mismo navegador estaba con otra cuenta, se reasigna.
+  await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+  const { error } = await supabase
+    .from("push_subscriptions")
+    .insert({ endpoint: sub.endpoint, profile_id: user.id, p256dh: sub.keys.p256dh, auth: sub.keys.auth });
+  if (error) return { error: error.message };
+  return { ok: true };
+}
+
+export async function deletePushSubscription(endpoint: string) {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Tenés que iniciar sesión" };
+  const supabase = await createClient();
+  await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
+  return { ok: true };
+}

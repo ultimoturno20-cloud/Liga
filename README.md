@@ -13,6 +13,11 @@ Plataforma de las ligas de Pokémon TCG de Ultimo Turno: la liga presencial de l
 - **Panel del organizador.** Ligas, fechas, check-in, generar rondas, confirmar o corregir resultados, cerrar la fecha.
 - **Check-in con QR.** Cada fecha tiene un código QR para que los jugadores se anoten al llegar.
 - **Pantalla para TV.** `/tv/<id de la fecha>` muestra los emparejamientos en grande, ordenados por nombre, con el reloj.
+- **Perfil de jugador.** Historial, récord, % de victorias, rivales frecuentes e insignias.
+- **Mazos.** Cada jugador carga su mazo por fecha; se publica al cerrar la fecha. Ranking de arquetipos por liga.
+- **Imagen del top 8.** `/compartir/<id de la fecha>/top8` arma un PNG vertical para Instagram o WhatsApp.
+- **Reportes.** Asistencia, jugadores nuevos y créditos entregados y canjeados por mes, en el Panel.
+- **Avisos al celular.** Al publicar cada ronda, cada jugador recibe su mesa y rival (Web Push). En iPhone hay que agregar la página a la pantalla de inicio.
 - **Importar desde TOM.** Se puede subir el `.tdf` de TOM para cargar jugadores, rondas y resultados. El formato no es público, así que conviene validarlo con un archivo real.
 
 ## Stack
@@ -53,6 +58,8 @@ El seed crea dos cuentas de prueba con la contraseña `liga1234`: `organizador@u
 ### 4. Deploy en Vercel
 
 1. Importá el repo en Vercel y cargá las dos variables de entorno.
+   Para los avisos al celular, agregá también `NEXT_PUBLIC_VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY`
+   (se generan con `npx web-push generate-vapid-keys`). Sin ellas la liga funciona igual, sin avisos.
 2. En **Domains**, agregá `liga.ultimoturno.app`.
 3. En el DNS de `ultimoturno.app`, creá un registro `CNAME` `liga` → `cname.vercel-dns.com`.
 
@@ -78,6 +85,6 @@ supabase/migrations     Esquema, RLS y funciones (report_result, confirm_result,
 
 ## Próximos pasos
 
-- Avisos en el celular al salir cada ronda (Web Push).
 - Top cut en eliminación directa.
-- Carga de listas de mazos y estadísticas.
+- Catálogo de canje de créditos.
+- Inscripción paga con Mercado Pago.

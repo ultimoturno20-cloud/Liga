@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { eventStandings, getCurrentUser, getEventSnapshot, toMatchLike } from "@/lib/data";
 import { pairNextRound, suggestedRounds, type Result } from "@/lib/swiss";
 import type { TomTournament } from "@/lib/tom";
+import { pushConfigured, sendPushes, type PushMessage, type PushSub } from "@/lib/push";
 
 async function staff() {
   const user = await getCurrentUser();
@@ -143,7 +144,55 @@ export async function generateRound(eventId: string) {
   if (mErr) return { error: mErr.message };
   await supabase.from("events").update({ status: "running", total_rounds: total }).eq("id", eventId);
   revalidatePath(`/panel/fechas/${eventId}`);
-  return { ok: true };
+  const sent = await notifyRound(supabase, {
+    leagueId: ev.league_id,
+    number,
+    total,
+    minutes: ev.round_minutes,
+    pairs,
+    names: new Map(snap.players.map((p) => [p.id, { name: p.display_name, profile: p.profile_id }])),
+  });
+  return { ok: true, sent };
+}
+
+/** Avisa a cada jugador su mesa y rival. Devuelve cuántos avisos salieron. */
+async function notifyRound(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  r: {
+    leagueId: string;
+    number: number;
+    total: number;
+    minutes: number;
+    pairs: { table: number | null; p1: string; p2: string | null }[];
+    names: Map<string, { name: string; profile: string | null }>;
+  },
+) {
+  if (!pushConfigured) return 0;
+  const msgFor = new Map<string, PushMessage>();
+  const url = `/ligas/${r.leagueId}`;
+  const tag = `ronda-${r.leagueId}`;
+  for (const p of r.pairs) {
+    const title = `Ronda ${r.number} de ${r.total}`;
+    if (!p.p2) {
+      msgFor.set(p.p1, { title, body: "Te tocó bye: sumás la victoria. Descansá hasta la próxima ronda.", url, tag });
+      continue;
+    }
+    for (const [me, opp] of [[p.p1, p.p2], [p.p2, p.p1]] as const) {
+      const rival = r.names.get(opp)?.name ?? "tu rival";
+      msgFor.set(me, { title: `${title} · Mesa ${p.table ?? "-"}`, body: `Jugás contra ${rival}. Tienen ${r.minutes} minutos.`, url, tag });
+    }
+  }
+  const byProfile = new Map<string, PushMessage>();
+  for (const [pid, msg] of msgFor) {
+    const prof = r.names.get(pid)?.profile;
+    if (prof) byProfile.set(prof, msg);
+  }
+  if (!byProfile.size) return 0;
+  const { data: subs } = await supabase.from("push_subscriptions").select("endpoint, p256dh, auth, profile_id").in("profile_id", [...byProfile.keys()]);
+  const items = ((subs ?? []) as (PushSub & { profile_id: string })[]).map((s) => ({ sub: s, msg: byProfile.get(s.profile_id)! }));
+  const gone = await sendPushes(items);
+  if (gone.length) await supabase.from("push_subscriptions").delete().in("endpoint", gone);
+  return items.length - gone.length;
 }
 
 export async function confirmMatch(matchId: string, result: Result) {

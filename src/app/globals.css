@@ -148,3 +148,12 @@ fieldset{border:0;padding:0;margin:0}
 .decks summary::-webkit-details-marker{display:none}
 .decks summary:hover,.decks details[open] summary{border-color:var(--red)}
 .decklist{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0 0;max-height:360px;overflow:auto}
+.badges{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.badges li{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);opacity:.45;filter:grayscale(1);animation:rise .5s both}
+@keyframes rise{from{transform:translateY(12px) scale(.96)}to{transform:none}}
+.badges li.on{opacity:1;filter:none;border-color:rgba(255,210,63,.45);background:linear-gradient(140deg,#2a2210,var(--panel) 70%)}
+.badges .bi{font-size:26px;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:rgba(255,255,255,.05);flex:none}
+.badges li.on .bi{box-shadow:0 0 0 1px rgba(255,210,63,.5),0 0 18px -4px rgba(255,210,63,.6)}
+.push{display:flex;gap:12px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--panel);margin:20px 0}
+.push .bi{font-size:22px;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:rgba(255,59,48,.12);flex:none}
+.push button{flex:none;min-height:40px;padding:0 16px}

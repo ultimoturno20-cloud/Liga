@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
 import { LeagueTag } from "@/components/LeagueTag";
+import { PushToggle } from "@/components/PushToggle";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser, getEventSnapshot, getLeague, getLeagueEvents, pickCurrentEvent } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
@@ -84,6 +85,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         <DeckForm eventId={event.id} archetype={deck?.archetype ?? ""} list={deck?.list ?? ""} suggestions={suggestions} />
       </section>
     )}
+    {user && <PushToggle />}
     {links}
     </>
   );
