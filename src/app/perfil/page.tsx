@@ -6,6 +6,9 @@ import { requireUser } from "@/lib/data";
 import { avatarUrl } from "@/lib/avatar";
 import { AvatarPicker } from "./AvatarPicker";
 import { ProfileForm } from "./ProfileForm";
+import { TitlePicker } from "./TitlePicker";
+import { loadBadges } from "@/lib/playerBadges";
+import { TITLES, titleUnlocked } from "@/lib/titles";
 
 export const metadata: Metadata = { title: "Editar perfil" };
 
@@ -22,8 +25,17 @@ async function Content() {
   const supabase = await createClient();
   const [{ data: profile }, { data: player }] = await Promise.all([
     supabase.from("profiles").select("display_name, birth_date").eq("id", user.id).single(),
-    supabase.from("players").select("id, display_name, pokemon_id, tcg_live_user, avatar_path").eq("profile_id", user.id).maybeSingle(),
+    supabase.from("players").select("id, display_name, pokemon_id, tcg_live_user, avatar_path, title").eq("profile_id", user.id).maybeSingle(),
   ]);
+  const badges = player ? await loadBadges(supabase, player.id) : [];
+  const earned = new Set(badges.filter((b) => b.earned).map((b) => b.id));
+  const badgeName = new Map(badges.map((b) => [b.id, b.name]));
+  const titles = TITLES.filter((t) => t.badge !== "fundador" || earned.has("fundador")).map((t) => ({
+    id: t.id,
+    text: t.text,
+    unlocked: titleUnlocked(t.id, earned),
+    lock: t.badge ? badgeName.get(t.badge) ?? t.badge : undefined,
+  }));
   return (
     <>
       <div className="hero">
@@ -38,6 +50,12 @@ async function Content() {
         <h3>Foto de perfil</h3>
         <AvatarPicker userId={user.id} name={player?.display_name ?? user.name} url={avatarUrl(player?.avatar_path)} />
       </section>
+      {player && (
+        <section className="card" style={{ maxWidth: 640 }}>
+          <h3>Tu título</h3>
+          <TitlePicker current={player.title ?? null} options={titles} />
+        </section>
+      )}
       <section className="card" style={{ maxWidth: 640 }}>
         <ProfileForm
           initial={{

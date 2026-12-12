@@ -3,6 +3,9 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/data";
 import type { Result } from "@/lib/swiss";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { loadBadges } from "@/lib/playerBadges";
+import { titleUnlocked } from "@/lib/titles";
 
 export async function toggleMembership(leagueId: string, join: boolean) {
   const user = await getCurrentUser();
@@ -100,6 +103,23 @@ export async function setAvatar(path: string | null) {
   const { error } = await supabase.from("players").update({ avatar_path: path }).eq("id", user.playerId);
   if (error) return { error: error.message };
   if (prev?.avatar_path && prev.avatar_path !== path) await supabase.storage.from("avatars").remove([prev.avatar_path]);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Elige (o quita) el título del perfil. Valida que el jugador tenga la insignia que lo desbloquea. */
+export async function setTitle(titleId: string | null) {
+  const user = await getCurrentUser();
+  if (!user?.playerId) return { error: "Tenés que iniciar sesión" };
+  if (titleId) {
+    const supabase = await createClient();
+    const earned = new Set((await loadBadges(supabase, user.playerId)).filter((b) => b.earned).map((b) => b.id));
+    if (!titleUnlocked(titleId, earned)) return { error: "Todavía no desbloqueaste ese título." };
+  }
+  const admin = createAdminClient();
+  if (!admin) return { error: "Falta configurar la clave del servidor para guardar títulos." };
+  const { error } = await admin.from("players").update({ title: titleId }).eq("id", user.playerId);
+  if (error) return { error: error.message };
   revalidatePath("/", "layout");
   return { ok: true };
 }
