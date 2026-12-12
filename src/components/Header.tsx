@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/data";
+import { Avatar } from "./Avatar";
 import { NavLinks } from "./NavLinks";
 
 function Logo() {
@@ -32,7 +33,7 @@ export async function Header() {
         <Logo />
         {user ? (
           <div className="acct">
-            <span className="av" aria-hidden="true">{user.name[0]?.toUpperCase()}</span>
+            <Avatar name={user.name} url={user.avatarUrl} size={36} />
             <span>
               {user.playerId ? <Link className="plink" href={`/jugadores/${user.playerId}`}><b>{user.name}</b></Link> : <b>{user.name}</b>}
               <br />

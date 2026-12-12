@@ -3,12 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { LeagueTag } from "@/components/LeagueTag";
+import { Avatar } from "@/components/Avatar";
 import { PlayerLink } from "@/components/PlayerLink";
 import { PushToggle } from "@/components/PushToggle";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser, getPlayerMatches } from "@/lib/data";
 import { fmtDateShort } from "@/lib/format";
+import { avatarUrl } from "@/lib/avatar";
 import { computeBadges } from "@/lib/badges";
+import { FounderButton } from "./FounderButton";
 import { playerRecord, winRate } from "@/lib/stats";
 import type { LeagueKind } from "@/lib/types";
 
@@ -36,7 +39,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
   const [{ data: player }, { data: eps }, matches, { data: decks }, user] = await Promise.all([
-    supabase.from("players").select("id, display_name, tcg_live_user, profile_id").eq("id", id).maybeSingle(),
+    supabase.from("players").select("id, display_name, tcg_live_user, profile_id, founder, avatar_path").eq("id", id).maybeSingle(),
     supabase
       .from("event_players")
       .select("event_id, final_rank, dropped, events(number, starts_at, status, league_id, leagues(id, name, kind))")
@@ -61,8 +64,10 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     events: events.map((e) => ({ eventId: e.event_id, kind: e.events.leagues.kind, rank: e.final_rank, finished: e.events.status === "finished" })),
     matches,
     decks: [...deckOf.entries()].map(([eventId, archetype]) => ({ eventId, archetype })),
+    founder: player.founder,
   });
-  const earned = badges.filter((b) => b.earned).length;
+  const earned = badges.filter((b) => b.earned && b.id !== "fundador").length;
+  const totalBadges = badges.filter((b) => b.id !== "fundador").length;
 
   // Arquetipo más jugado.
   const count = new Map<string, number>();
@@ -72,16 +77,24 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       <div className="hero">
+        <div style={{ display: "flex", gap: 20, alignItems: "center" }}>
+        <Avatar name={player.display_name} url={avatarUrl(player.avatar_path)} size={88} className={`big ${player.founder ? "gold" : ""}`} />
         <div>
           <p className="note" style={{ margin: "0 0 6px" }}>{isMe ? "Tu perfil" : "Perfil de jugador"}</p>
-          <h1>{player.display_name}</h1>
+          <h1 style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+            {player.display_name} {player.founder && <span className="founder">🏅 Fundador</span>}
+          </h1>
           <p className="note" style={{ margin: "6px 0 0" }}>
             {player.tcg_live_user ? <>TCG Live: <b>{player.tcg_live_user}</b> · </> : null}
             {player.profile_id ? "Con cuenta" : "Sin cuenta todavía"}
             {fav ? <> · Juega más con <b>{fav}</b></> : null}
           </p>
         </div>
-        {isMe && <Link className="btn" href="/perfil">Editar perfil</Link>}
+        </div>
+        <div className="row">
+          {isMe && <Link className="btn" href="/perfil">Editar perfil</Link>}
+          {user?.isStaff && <FounderButton playerId={id} founder={player.founder} />}
+        </div>
       </div>
 
       {isMe && <PushToggle />}
@@ -95,10 +108,10 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
       </div>
 
       <section className="card">
-        <h3>Insignias <span className="note">{earned} de {badges.length}</span></h3>
+        <h3>Insignias <span className="note">{earned} de {totalBadges}</span></h3>
         <ul className="badges">
           {badges.map((b, i) => (
-            <li key={b.id} className={b.earned ? "on" : ""} style={{ animationDelay: `${i * 40}ms` }} title={b.detail}>
+            <li key={b.id} className={`${b.earned ? "on" : ""} ${b.id === "fundador" ? "founder-badge" : ""}`} style={{ animationDelay: `${i * 40}ms` }} title={b.detail}>
               <span className="bi" aria-hidden="true">{b.icon}</span>
               <span>
                 <b>{b.name}</b>

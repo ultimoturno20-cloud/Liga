@@ -27,4 +27,10 @@ describe("computeBadges", () => {
     expect(b[0].earned).toBe(true);
     expect(b.at(-1)!.earned).toBe(false);
   });
+
+  it("muestra Fundador primero solo si la tiene", () => {
+    const base = { events: [], matches: [], decks: [] };
+    expect(computeBadges("a", base).some((b) => b.id === "fundador")).toBe(false);
+    expect(computeBadges("a", { ...base, founder: true })[0]).toMatchObject({ id: "fundador", earned: true });
+  });
 });
