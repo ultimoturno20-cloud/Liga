@@ -151,7 +151,23 @@ export function EventControl({ event, allPlayers, initial }: {
 
       <div>
         {event.status !== "finished" && <CheckinQr eventId={event.id} code={event.checkin_code} />}
-        {!round && <TomImport onImport={(t) => run(() => importTom(event.id, t), "Importado desde TOM. Revisá y cerrá la fecha.")} pending={pending} />}
+        {!round && (
+          <TomImport
+            pending={pending}
+            onImport={(t) =>
+              start(async () => {
+                const r = await importTom(event.id, t);
+                if ("error" in r && r.error) return setMsg(r.error);
+                const left = "pending" in r ? r.pending : 0;
+                setMsg(
+                  left
+                    ? `Importado desde TOM. Faltan ${left} resultado${left === 1 ? "" : "s"}: confirmalos y después cerrá la fecha.`
+                    : "Importado desde TOM. Revisá y cerrá la fecha para asignar puestos y créditos.",
+                );
+              })
+            }
+          />
+        )}
       </div>
     </div>
   );
@@ -209,6 +225,11 @@ function TomImport({ onImport, pending }: { onImport: (t: TomTournament) => void
       {t && (
         <>
           <p><b>{t.name}</b>: {t.players.length} jugadores, {t.rounds} rondas, {t.matches.length} partidas.</p>
+          {t.warnings.length > 0 && (
+            <ul className="note" style={{ margin: "0 0 12px", paddingLeft: 18 }}>
+              {t.warnings.map((w) => <li key={w}>{w}</li>)}
+            </ul>
+          )}
           <button className="pri" disabled={pending} onClick={() => onImport(t)}>Importar a esta fecha</button>
         </>
       )}

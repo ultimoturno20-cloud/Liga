@@ -266,13 +266,14 @@ export async function importTom(eventId: string, t: TomTournament) {
     for (const p of created ?? []) byPid.set(p.pokemon_id, p.id);
   }
   await supabase.from("event_players").upsert(
-    t.players.map((p) => ({ event_id: eventId, player_id: byPid.get(p.pokemonId)!, checked_in: true })),
+    t.players.map((p) => ({ event_id: eventId, player_id: byPid.get(p.pokemonId)!, checked_in: true, dropped: !!p.dropped })),
     { onConflict: "event_id,player_id" },
   );
   for (let n = 1; n <= t.rounds; n++) {
+    const open = t.matches.some((m) => m.round === n && m.confirmed === false);
     const { data: round, error } = await supabase
       .from("rounds")
-      .insert({ event_id: eventId, number: n, status: "finished" })
+      .insert({ event_id: eventId, number: n, status: n === t.rounds && open ? "running" : "finished" })
       .select("id")
       .single();
     if (error) return { error: error.message };
@@ -286,7 +287,8 @@ export async function importTom(eventId: string, t: TomTournament) {
           player1_id: byPid.get(m.p1)!,
           player2_id: m.p2 ? (byPid.get(m.p2) ?? null) : null,
           result: m.result,
-          confirmed: true,
+          // Los archivos viejos no traen "confirmed": se toma como cargado si tiene resultado o es bye.
+          confirmed: m.confirmed ?? (m.result !== null || !m.p2),
         })),
       );
   }
@@ -295,7 +297,8 @@ export async function importTom(eventId: string, t: TomTournament) {
     .update({ status: "running", total_rounds: t.rounds, tom_sanction_id: t.sanctionId })
     .eq("id", eventId);
   revalidatePath(`/panel/fechas/${eventId}`);
-  return { ok: true, players: t.players.length, rounds: t.rounds };
+  const pending = t.matches.filter((m) => m.confirmed === false).length;
+  return { ok: true, players: t.players.length, rounds: t.rounds, pending };
 }
 
 export async function setFounder(playerId: string, founder: boolean) {
