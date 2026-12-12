@@ -16,6 +16,7 @@ export interface League {
   top_cut: number;
   rounds_override: number | null;
   season_points: number[];
+  attendance_points: number;
   credit_prizes: number[];
   capacity: number | null;
 }

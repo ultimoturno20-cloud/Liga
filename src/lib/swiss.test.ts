@@ -113,4 +113,47 @@ describe("seasonTable", () => {
       ["a", 25],
     ]);
   });
+  it("suma asistencia y desempata por fechas ganadas y después por la última fecha", () => {
+    const pts = [25, 18, 15, 12, 10, 8, 6, 4];
+    // a: 1° y 9° = 25 + 2 asistencias = 27. c: 2° y 5° = 28 + 2 = 30. b: 2° = 18 + 1 = 19.
+    const t = seasonTable(
+      [
+        { playerId: "a", name: "A", eventId: "e1", rank: 1 },
+        { playerId: "c", name: "C", eventId: "e1", rank: 2 },
+        { playerId: "a", name: "A", eventId: "e2", rank: 9 },
+        { playerId: "c", name: "C", eventId: "e2", rank: 5 },
+        { playerId: "b", name: "B", eventId: "e2", rank: 2 },
+      ],
+      pts,
+      1,
+      ["e1", "e2"],
+    );
+    expect(t.map((r) => [r.playerId, r.points])).toEqual([["c", 30], ["a", 27], ["b", 19]]);
+    // Empate en puntos: gana quien tiene más fechas ganadas.
+    const w = seasonTable(
+      [
+        { playerId: "x", name: "X", eventId: "e1", rank: 1 }, // 25
+        { playerId: "y", name: "Y", eventId: "e1", rank: 3 }, // 15
+        { playerId: "y", name: "Y", eventId: "e2", rank: 6 }, // 8 → 23 + 2 = 25
+        { playerId: "x", name: "X", eventId: "e2", rank: 20 }, // 0 → 25 + 2 = 27
+      ],
+      pts,
+      1,
+      ["e1", "e2"],
+    );
+    expect(w[0].playerId).toBe("x");
+    // Mismos puntos y sin fechas ganadas: decide el puesto en la fecha más reciente.
+    const l = seasonTable(
+      [
+        { playerId: "p", name: "P", eventId: "e1", rank: 2 }, // 18
+        { playerId: "q", name: "Q", eventId: "e1", rank: 3 }, // 15
+        { playerId: "q", name: "Q", eventId: "e2", rank: 2 }, // 18 → 33
+        { playerId: "p", name: "P", eventId: "e2", rank: 3 }, // 15 → 33
+      ],
+      pts,
+      0,
+      ["e1", "e2"],
+    );
+    expect(l.map((r) => r.playerId)).toEqual(["q", "p"]);
+  });
 });

@@ -35,6 +35,8 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const season = seasonTable(
     rows.map((r) => ({ playerId: r.player_id, name: r.players.display_name, eventId: r.event_id, rank: r.final_rank })),
     league.season_points,
+    league.attendance_points ?? 0,
+    finished.map((e) => e.id),
   );
   const max = season[0]?.points || 1;
   const titleOf = new Map(rows.map((r) => [r.player_id, titleText(r.players.title)]));
@@ -56,7 +58,11 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
       <div className="grid">
         <section className="card" style={{ margin: 0 }}>
           <h3>Tabla de la temporada</h3>
-          <p className="note">El top {league.season_points.length} de cada fecha suma {league.season_points.join(", ")} puntos.</p>
+          <p className="note">
+            El top {league.season_points.length} de cada fecha suma {league.season_points.join(", ")} puntos
+            {league.attendance_points ? <>, y cada fecha jugada suma {league.attendance_points} {league.attendance_points === 1 ? "punto" : "puntos"} más por asistencia</> : null}.
+            Desempate: más fechas ganadas, después el mejor puesto en la última fecha.
+          </p>
           {season.length ? (
             <div className="scroll">
               <table>

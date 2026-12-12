@@ -205,19 +205,38 @@ function greedy(ids: string[], played: Set<string>): [string, string][] {
 }
 
 /** Puntos de temporada: suma la tabla de puntos según el puesto final de cada fecha. */
+/**
+ * Tabla de la temporada: puntos por puesto (estilo F1) más puntos por asistencia a cada fecha.
+ * Desempate: más fechas ganadas, después mejor puesto en la fecha más reciente que jugó alguno de los dos.
+ * `eventOrder` lista las fechas terminadas de la más vieja a la más nueva.
+ */
 export function seasonTable(
   placements: { playerId: string; name: string; eventId: string; rank: number }[],
   pointsByRank: number[],
+  attendance = 0,
+  eventOrder: string[] = [],
 ) {
-  const acc = new Map<string, { playerId: string; name: string; points: number; events: number; best: number }>();
+  type Row = { playerId: string; name: string; points: number; events: number; wins: number; best: number; ranks: Map<string, number> };
+  const acc = new Map<string, Row>();
   for (const p of placements) {
-    const cur = acc.get(p.playerId) ?? { playerId: p.playerId, name: p.name, points: 0, events: 0, best: Infinity };
-    cur.points += pointsByRank[p.rank - 1] ?? 0;
+    const cur = acc.get(p.playerId) ?? { playerId: p.playerId, name: p.name, points: 0, events: 0, wins: 0, best: Infinity, ranks: new Map() };
+    cur.points += (pointsByRank[p.rank - 1] ?? 0) + attendance;
     cur.events += 1;
+    if (p.rank === 1) cur.wins += 1;
     cur.best = Math.min(cur.best, p.rank);
+    cur.ranks.set(p.eventId, p.rank);
     acc.set(p.playerId, cur);
   }
-  return [...acc.values()].sort(
-    (a, b) => b.points - a.points || a.best - b.best || a.name.localeCompare(b.name, "es"),
-  );
+  const latest = [...eventOrder].reverse();
+  const byLatest = (a: Row, b: Row) => {
+    for (const e of latest) {
+      const ra = a.ranks.get(e) ?? Infinity;
+      const rb = b.ranks.get(e) ?? Infinity;
+      if (ra !== rb) return ra - rb;
+    }
+    return 0;
+  };
+  return [...acc.values()]
+    .sort((a, b) => b.points - a.points || b.wins - a.wins || byLatest(a, b) || a.best - b.best || a.name.localeCompare(b.name, "es"))
+    .map((r) => ({ playerId: r.playerId, name: r.name, points: r.points, events: r.events, wins: r.wins, best: r.best }));
 }
