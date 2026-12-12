@@ -37,6 +37,7 @@ function leagueFields(f: FormData) {
     top_cut: Number(f.get("top_cut")) || 0,
     rounds_override: intOrNull(f.get("rounds_override")),
     season_points: nums(f.get("season_points")),
+    attendance_points: Math.min(10, Math.max(0, intOrNull(f.get("attendance_points")) ?? 1)),
     credit_prizes: nums(f.get("credit_prizes")),
     capacity: intOrNull(f.get("capacity")),
   };
