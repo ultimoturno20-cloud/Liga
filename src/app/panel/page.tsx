@@ -31,7 +31,7 @@ async function Content() {
   const bal = new Map((balances ?? []).map((b) => [b.player_id, b.balance]));
   return (
     <>
-      <div className="hero"><div><p className="note" style={{ margin: "0 0 6px" }}>Panel del organizador</p><h1>Ligas y créditos</h1></div><Link className="btn" href="/panel/reportes">Ver reportes</Link></div>
+      <div className="hero"><div><p className="note" style={{ margin: "0 0 6px" }}>Panel del organizador</p><h1>Ligas y créditos</h1></div><div className="row"><Link className="btn" href="/panel/pc">PC del local</Link><Link className="btn" href="/panel/reportes">Ver reportes</Link></div></div>
       <div className="grid">
         <div>
           <section className="card">
