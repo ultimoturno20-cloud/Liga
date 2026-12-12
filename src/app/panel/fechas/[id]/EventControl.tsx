@@ -7,7 +7,7 @@ import type { Result } from "@/lib/swiss";
 import { parseTdf, type TomTournament } from "@/lib/tom";
 import { addPlayer, closeEvent, confirmMatch, generateRound, importTom, setEventStatus, setPlayerFlag } from "../../actions";
 
-type Ev = { id: string; status: string; total_rounds: number | null; checkin_code: string; ends: string | null };
+type Ev = { id: string; status: string; total_rounds: number | null; checkin_code: string; ends: string | null; tom: string | null };
 
 export function EventControl({ event, allPlayers, initial }: {
   event: Ev;
@@ -51,7 +51,7 @@ export function EventControl({ event, allPlayers, initial }: {
             {event.status === "scheduled" && (
               <button disabled={pending} onClick={() => run(() => setEventStatus(event.id, "checkin"), "Check-in abierto")}>Abrir check-in</button>
             )}
-            {event.status !== "finished" && !isLast && (!round || lastDone) && (
+            {event.status !== "finished" && !event.tom && !isLast && (!round || lastDone) && (
               <button className="pri" disabled={pending} onClick={() =>
                 start(async () => {
                   const r = await generateRound(event.id);
@@ -151,18 +151,24 @@ export function EventControl({ event, allPlayers, initial }: {
 
       <div>
         {event.status !== "finished" && <CheckinQr eventId={event.id} code={event.checkin_code} />}
-        {!round && (
+        {event.status !== "finished" && (!round || event.tom) && (
           <TomImport
             pending={pending}
+            linked={!!round}
             onImport={(t) =>
               start(async () => {
                 const r = await importTom(event.id, t);
                 if ("error" in r && r.error) return setMsg(r.error);
-                const left = "pending" in r ? r.pending : 0;
+                if (!("ok" in r)) return;
+                const parts: string[] = [];
+                if (r.created) parts.push(r.created === 1 ? "1 ronda nueva" : `${r.created} rondas nuevas`);
+                if (r.updated) parts.push(`${r.updated} resultado${r.updated === 1 ? "" : "s"} actualizado${r.updated === 1 ? "" : "s"}`);
+                if (r.sent) parts.push(`${r.sent} aviso${r.sent === 1 ? "" : "s"} al celular`);
+                const head = parts.length ? `Actualizado desde TOM: ${parts.join(", ")}.` : "Actualizado desde TOM: no había cambios.";
                 setMsg(
-                  left
-                    ? `Importado desde TOM. Faltan ${left} resultado${left === 1 ? "" : "s"}: confirmalos y después cerrá la fecha.`
-                    : "Importado desde TOM. Revisá y cerrá la fecha para asignar puestos y créditos.",
+                  r.pending
+                    ? `${head} Faltan ${r.pending} resultado${r.pending === 1 ? "" : "s"} de la ronda ${r.rounds}.`
+                    : `${head} Si fue la última ronda, cerrá la fecha para asignar puestos y créditos.`,
                 );
               })
             }
@@ -195,13 +201,17 @@ function CheckinQr({ eventId, code }: { eventId: string; code: string }) {
   );
 }
 
-function TomImport({ onImport, pending }: { onImport: (t: TomTournament) => void; pending: boolean }) {
+function TomImport({ onImport, pending, linked }: { onImport: (t: TomTournament) => void; pending: boolean; linked: boolean }) {
   const [t, setT] = useState<TomTournament | null>(null);
   const [err, setErr] = useState<string | null>(null);
   return (
     <section className="card">
-      <h3>Importar desde TOM</h3>
-      <p className="note">Subí el archivo .tdf que guarda TOM. Se cargan jugadores (por Player ID), rondas y resultados.</p>
+      <h3>{linked ? "Actualizar desde TOM" : "Importar desde TOM"}</h3>
+      <p className="note">
+        {linked
+          ? "Después de cada ronda, subí el .tdf que guarda TOM. Se agregan las rondas nuevas, se actualizan los resultados y los jugadores reciben su mesa en el celular."
+          : "Subí el archivo .tdf que guarda TOM. Se cargan jugadores (por Player ID), rondas y resultados. Podés subirlo después de cada ronda para seguir el torneo en vivo."}
+      </p>
       <div className="drop">
         <input
           type="file"
@@ -230,7 +240,7 @@ function TomImport({ onImport, pending }: { onImport: (t: TomTournament) => void
               {t.warnings.map((w) => <li key={w}>{w}</li>)}
             </ul>
           )}
-          <button className="pri" disabled={pending} onClick={() => onImport(t)}>Importar a esta fecha</button>
+          <button className="pri" disabled={pending} onClick={() => onImport(t)}>{linked ? "Actualizar la fecha" : "Importar a esta fecha"}</button>
         </>
       )}
     </section>

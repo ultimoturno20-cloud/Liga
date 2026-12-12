@@ -48,7 +48,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </div>
       <EventControl
-        event={{ id, status: event.status, total_rounds: event.total_rounds, checkin_code: event.checkin_code, ends: null }}
+        event={{ id, status: event.status, total_rounds: event.total_rounds, checkin_code: event.checkin_code, ends: null, tom: (event as { tom_sanction_id?: string | null }).tom_sanction_id ?? null }}
         allPlayers={all ?? []}
         initial={{
           players: snap.players.map((p) => ({ id: p.id, display_name: p.display_name, tcg_live_user: p.tcg_live_user, dropped: p.dropped, checked_in: p.checked_in })),

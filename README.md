@@ -18,7 +18,7 @@ Plataforma de las ligas de Pokémon TCG de Ultimo Turno: la liga presencial de l
 - **Imagen del top 8.** `/compartir/<id de la fecha>/top8` arma un PNG vertical para Instagram o WhatsApp.
 - **Reportes.** Asistencia, jugadores nuevos y créditos entregados y canjeados por mes, en el Panel.
 - **Avisos al celular.** Al publicar cada ronda, cada jugador recibe su mesa y rival (Web Push). En iPhone hay que agregar la página a la pantalla de inicio.
-- **Importar desde TOM.** Se puede subir el `.tdf` de TOM para cargar jugadores, rondas y resultados. El formato no es público, así que conviene validarlo con un archivo real.
+- **Importar desde TOM.** Se sube el `.tdf` de TOM en la página de la fecha. Se puede subir después de cada ronda: la web agrega las rondas nuevas, actualiza resultados y drops sin duplicar nada, y avisa a los jugadores su mesa. Probado con archivos reales de TOM 1.74.
 
 ## Stack
 
