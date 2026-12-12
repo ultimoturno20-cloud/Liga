@@ -34,7 +34,7 @@ export async function Header() {
           <div className="acct">
             <span className="av" aria-hidden="true">{user.name[0]?.toUpperCase()}</span>
             <span>
-              <b>{user.name}</b>
+              {user.playerId ? <Link className="plink" href={`/jugadores/${user.playerId}`}><b>{user.name}</b></Link> : <b>{user.name}</b>}
               <br />
               {user.isStaff ? "Organizador" : "Jugador"}
             </span>

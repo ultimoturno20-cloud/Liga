@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { LeagueTag } from "@/components/LeagueTag";
+import { PlayerLink } from "@/components/PlayerLink";
 import { createClient } from "@/lib/supabase/server";
 import { eventStandings, getCurrentUser, getEventSnapshot, getLeague, getLeagueEvents } from "@/lib/data";
 import { seasonTable } from "@/lib/swiss";
@@ -69,7 +70,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                     <tr key={p.playerId} className={p.playerId === me ? "mine" : ""}>
                       <td><span className="pos">{i + 1}</span></td>
                       <td>
-                        {p.name}
+                        <PlayerLink id={p.playerId} name={p.name} />
                         <div className="bar" style={{ width: `${Math.round((p.points / max) * 100)}%`, height: 6, marginTop: 4, opacity: 0.8 }} />
                       </td>
                       {finished.map((e) => <td key={e.id} className="n">{rankIn(p.playerId, e.id) ?? "-"}</td>)}
@@ -93,7 +94,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                 <tbody>
                   {current.map((p, i) => (
                     <tr key={p.id} className={p.id === me ? "mine" : ""}>
-                      <td>{i + 1}</td><td>{p.name}</td>
+                      <td>{i + 1}</td><td><PlayerLink id={p.id} name={p.name} /></td>
                       <td className="n">{p.wins}-{p.losses}-{p.ties}</td>
                       <td className="n"><b>{p.points}</b></td>
                       <td className="n">{(p.omw * 100).toFixed(1)}%</td>
