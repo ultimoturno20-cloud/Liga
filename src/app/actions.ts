@@ -89,3 +89,17 @@ export async function updateProfile(input: { name: string; pokemonId: string; tc
   revalidatePath("/", "layout");
   return { ok: true, playerId: data as string };
 }
+
+/** Guarda (o quita) el avatar subido al bucket y borra el anterior. */
+export async function setAvatar(path: string | null) {
+  const user = await getCurrentUser();
+  if (!user?.playerId) return { error: "Tenés que iniciar sesión" };
+  if (path !== null && !new RegExp(`^${user.id}/[A-Za-z0-9._-]{1,80}$`).test(path)) return { error: "Avatar inválido" };
+  const supabase = await createClient();
+  const { data: prev } = await supabase.from("players").select("avatar_path").eq("id", user.playerId).single();
+  const { error } = await supabase.from("players").update({ avatar_path: path }).eq("id", user.playerId);
+  if (error) return { error: error.message };
+  if (prev?.avatar_path && prev.avatar_path !== path) await supabase.storage.from("avatars").remove([prev.avatar_path]);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

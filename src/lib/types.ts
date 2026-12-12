@@ -37,6 +37,8 @@ export interface Player {
   display_name: string;
   pokemon_id: string | null;
   tcg_live_user: string | null;
+  founder?: boolean;
+  avatar_path?: string | null;
 }
 
 export interface EventPlayer {
@@ -73,5 +75,6 @@ export interface CurrentUser {
   name: string;
   role: Role;
   playerId: string | null;
+  avatarUrl: string | null;
   isStaff: boolean;
 }

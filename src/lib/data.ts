@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { isConfigured } from "./supabase/env";
+import { avatarUrl } from "./avatar";
 import type { CurrentUser, EventRow, League, Match, Player, Round } from "./types";
 import { standings, type MatchLike } from "./swiss";
 import type { PlayedMatch } from "./stats";
@@ -14,7 +15,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!uid) return null;
   const [{ data: profile }, { data: player }] = await Promise.all([
     supabase.from("profiles").select("display_name, role").eq("id", uid).single(),
-    supabase.from("players").select("id").eq("profile_id", uid).maybeSingle(),
+    supabase.from("players").select("id, avatar_path").eq("profile_id", uid).maybeSingle(),
   ]);
   const role = (profile?.role ?? "player") as CurrentUser["role"];
   return {
@@ -22,6 +23,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     name: profile?.display_name ?? "Jugador",
     role,
     playerId: player?.id ?? null,
+    avatarUrl: avatarUrl(player?.avatar_path),
     isStaff: role === "organizer" || role === "admin",
   };
 }

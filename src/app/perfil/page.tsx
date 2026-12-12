@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/data";
+import { avatarUrl } from "@/lib/avatar";
+import { AvatarPicker } from "./AvatarPicker";
 import { ProfileForm } from "./ProfileForm";
 
 export const metadata: Metadata = { title: "Editar perfil" };
@@ -20,7 +22,7 @@ async function Content() {
   const supabase = await createClient();
   const [{ data: profile }, { data: player }] = await Promise.all([
     supabase.from("profiles").select("display_name, birth_date").eq("id", user.id).single(),
-    supabase.from("players").select("id, display_name, pokemon_id, tcg_live_user").eq("profile_id", user.id).maybeSingle(),
+    supabase.from("players").select("id, display_name, pokemon_id, tcg_live_user, avatar_path").eq("profile_id", user.id).maybeSingle(),
   ]);
   return (
     <>
@@ -32,6 +34,10 @@ async function Content() {
           <h1>Tus datos de jugador</h1>
         </div>
       </div>
+      <section className="card" style={{ maxWidth: 640 }}>
+        <h3>Foto de perfil</h3>
+        <AvatarPicker userId={user.id} name={player?.display_name ?? user.name} url={avatarUrl(player?.avatar_path)} />
+      </section>
       <section className="card" style={{ maxWidth: 640 }}>
         <ProfileForm
           initial={{

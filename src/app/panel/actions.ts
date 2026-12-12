@@ -297,3 +297,11 @@ export async function importTom(eventId: string, t: TomTournament) {
   revalidatePath(`/panel/fechas/${eventId}`);
   return { ok: true, players: t.players.length, rounds: t.rounds };
 }
+
+export async function setFounder(playerId: string, founder: boolean) {
+  const { supabase } = await staff();
+  const { error } = await supabase.from("players").update({ founder }).eq("id", playerId);
+  if (error) return { error: error.message };
+  revalidatePath(`/jugadores/${playerId}`);
+  return { ok: true };
+}

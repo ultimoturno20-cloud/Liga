@@ -4,6 +4,7 @@ export interface BadgeInput {
   events: { eventId: string; kind: "local" | "live"; rank: number | null; finished: boolean }[];
   matches: PlayedMatch[];
   decks: { eventId: string; archetype: string }[];
+  founder?: boolean;
 }
 
 export interface Badge {
@@ -64,5 +65,9 @@ export function computeBadges(playerId: string, input: BadgeInput): Badge[] {
     { id: "brewer", icon: "🧪", name: "Brewer", detail: "Jugó 4 mazos distintos", earned: archetypes.size >= 4, progress: step(archetypes.size, 4) },
     { id: "doble", icon: "🌐", name: "Doble agente", detail: "Jugó en la liga Local y en la Live", earned: kinds.size >= 2 },
   ];
-  return [...list.filter((b) => b.earned), ...list.filter((b) => !b.earned)];
+  // Fundador: la da el organizador a mano y solo se muestra a quien la tiene.
+  const founder: Badge[] = input.founder
+    ? [{ id: "fundador", icon: "🏅", name: "Fundador", detail: "Fue parte de los comienzos de la liga Ultimo Turno", earned: true }]
+    : [];
+  return [...founder, ...list.filter((b) => b.earned), ...list.filter((b) => !b.earned)];
 }
