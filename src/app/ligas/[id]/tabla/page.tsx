@@ -5,7 +5,7 @@ import { PlayerLink } from "@/components/PlayerLink";
 import { createClient } from "@/lib/supabase/server";
 import { eventStandings, getCurrentUser, getEventSnapshot, getLeague, getLeagueEvents } from "@/lib/data";
 import { seasonTable } from "@/lib/swiss";
-import { titleText } from "@/lib/titles";
+import { PlayerTitle } from "@/components/PlayerTitle";
 
 export default function TablaPage({ params }: PageProps<"/ligas/[id]/tabla">) {
   return (
@@ -26,18 +26,18 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const { data: ranks } = finished.length
     ? await supabase
         .from("event_players")
-        .select("event_id, player_id, final_rank, players(display_name, title)")
+        .select("event_id, player_id, final_rank, players(display_name, title, motto)")
         .in("event_id", finished.map((e) => e.id))
         .not("final_rank", "is", null)
     : { data: [] };
-  type Row = { event_id: string; player_id: string; final_rank: number; players: { display_name: string; title: string | null } };
+  type Row = { event_id: string; player_id: string; final_rank: number; players: { display_name: string; title: string | null; motto: string | null } };
   const rows = (ranks ?? []) as unknown as Row[];
   const season = seasonTable(
     rows.map((r) => ({ playerId: r.player_id, name: r.players.display_name, eventId: r.event_id, rank: r.final_rank })),
     league.season_points,
   );
   const max = season[0]?.points || 1;
-  const titleOf = new Map(rows.map((r) => [r.player_id, titleText(r.players.title)]));
+  const titleOf = new Map(rows.map((r) => [r.player_id, r.players]));
   const rankIn = (pid: string, eid: string) => rows.find((r) => r.player_id === pid && r.event_id === eid)?.final_rank;
   const current = running ? eventStandings(await getEventSnapshot(running.id)) : null;
   const me = user?.playerId;
@@ -73,7 +73,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                       <td><span className="pos">{i + 1}</span></td>
                       <td>
                         <PlayerLink id={p.playerId} name={p.name} />
-                        {titleOf.get(p.playerId) && <span className="ptitle sm">{titleOf.get(p.playerId)}</span>}
+                        <PlayerTitle title={titleOf.get(p.playerId)?.title} motto={titleOf.get(p.playerId)?.motto} small />
                         <div className="bar" style={{ width: `${Math.round((p.points / max) * 100)}%`, height: 6, marginTop: 4, opacity: 0.8 }} />
                       </td>
                       {finished.map((e) => <td key={e.id} className="n">{rankIn(p.playerId, e.id) ?? "-"}</td>)}

@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/data";
 import type { Result } from "@/lib/swiss";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadBadges } from "@/lib/playerBadges";
-import { titleUnlocked } from "@/lib/titles";
+import { cleanMotto, titleUnlocked } from "@/lib/titles";
 
 export async function toggleMembership(leagueId: string, join: boolean) {
   const user = await getCurrentUser();
@@ -122,4 +122,17 @@ export async function setTitle(titleId: string | null) {
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+/** Guarda la frase libre que se muestra debajo del nombre (si no eligió un título especial). */
+export async function setMotto(text: string) {
+  const user = await getCurrentUser();
+  if (!user?.playerId) return { error: "Tenés que iniciar sesión" };
+  const r = cleanMotto(text);
+  if ("error" in r) return r;
+  const supabase = await createClient();
+  const { error } = await supabase.from("players").update({ motto: r.motto }).eq("id", user.playerId);
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  return { ok: true, motto: r.motto };
 }

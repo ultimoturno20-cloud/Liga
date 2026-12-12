@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { TITLES, titleText, titleUnlocked } from "./titles";
+import { TITLES, cleanMotto, shownTitle, titleText, titleUnlocked } from "./titles";
 import { computeBadges } from "./badges";
 
 describe("títulos", () => {
-  it("los libres se pueden elegir sin insignias", () => {
-    expect(titleUnlocked("dragones", new Set())).toBe(true);
-    expect(titleText("dragones")).toBe("Domador de dragones");
+  it("la frase libre se limpia y se limita", () => {
+    expect(cleanMotto("  Domador   de dragones ")).toEqual({ motto: "Domador de dragones" });
+    expect(cleanMotto("   ")).toEqual({ motto: null });
+    expect(cleanMotto("x".repeat(41))).toHaveProperty("error");
+    expect(cleanMotto("seguime en www.algo.com")).toHaveProperty("error");
+  });
+  it("se muestra el título especial si hay, si no la frase", () => {
+    expect(shownTitle({ title: "campeon", motto: "Hola" })).toEqual({ text: "Campeón del viernes", color: "oro" });
+    expect(shownTitle({ title: null, motto: "Hola" })).toEqual({ text: "Hola", color: null });
+    expect(shownTitle({ title: "viejo-id", motto: null })).toBeNull();
+    expect(titleText("campeon")).toBe("Campeón del viernes");
   });
   it("los de insignia necesitan la insignia", () => {
     expect(titleUnlocked("campeon", new Set())).toBe(false);

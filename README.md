@@ -14,7 +14,7 @@ Plataforma de las ligas de Pokémon TCG de Ultimo Turno: la liga presencial de l
 - **Check-in con QR.** Cada fecha tiene un código QR para que los jugadores se anoten al llegar.
 - **Pantalla para TV.** `/tv/<id de la fecha>` muestra los emparejamientos en grande, ordenados por nombre, con el reloj.
 - **Perfil de jugador.** Historial, récord, % de victorias, rivales frecuentes e insignias.
-- **Títulos.** Cada jugador elige en Editar perfil un título que se ve debajo de su nombre ("Domador de dragones", etc.). Hay libres y otros que se desbloquean con insignias; la lista está en `src/lib/titles.ts`.
+- **Títulos.** Cada jugador escribe en Editar perfil una frase libre que se ve debajo de su nombre, o se pone un título especial con color que se desbloquea con insignias (lista en `src/lib/titles.ts`).
 - **Mazos.** Cada jugador carga su mazo por fecha; se publica al cerrar la fecha. Ranking de arquetipos por liga.
 - **Imagen del top 8.** `/compartir/<id de la fecha>/top8` arma un PNG vertical para Instagram o WhatsApp.
 - **Reportes.** Asistencia, jugadores nuevos y créditos entregados y canjeados por mes, en el Panel.
