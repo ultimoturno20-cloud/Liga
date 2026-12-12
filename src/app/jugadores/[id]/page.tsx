@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { LeagueTag } from "@/components/LeagueTag";
 import { PlayerLink } from "@/components/PlayerLink";
+import { PushToggle } from "@/components/PushToggle";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser, getPlayerMatches } from "@/lib/data";
 import { fmtDateShort } from "@/lib/format";
+import { computeBadges } from "@/lib/badges";
 import { playerRecord, winRate } from "@/lib/stats";
 import type { LeagueKind } from "@/lib/types";
 
@@ -55,6 +57,12 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const top8 = finished.filter((e) => e.final_rank! <= 8).length;
   const wins = finished.filter((e) => e.final_rank === 1).length;
   const isMe = user?.playerId === id;
+  const badges = computeBadges(id, {
+    events: events.map((e) => ({ eventId: e.event_id, kind: e.events.leagues.kind, rank: e.final_rank, finished: e.events.status === "finished" })),
+    matches,
+    decks: [...deckOf.entries()].map(([eventId, archetype]) => ({ eventId, archetype })),
+  });
+  const earned = badges.filter((b) => b.earned).length;
 
   // Arquetipo más jugado.
   const count = new Map<string, number>();
@@ -75,6 +83,8 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </div>
 
+      {isMe && <PushToggle />}
+
       <div className="stats">
         <div className="stat"><b>{events.length}</b><span>Fechas jugadas</span></div>
         <div className="stat"><b>{total.wins}-{total.losses}-{total.ties}</b><span>Victorias, derrotas y empates</span></div>
@@ -82,6 +92,22 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         <div className="stat"><b>{top8}</b><span>Veces en el top 8</span></div>
         <div className="stat"><b>{best ? `${best}°` : "-"}</b><span>{wins ? `Mejor puesto, ${wins} fecha${wins > 1 ? "s" : ""} ganada${wins > 1 ? "s" : ""}` : "Mejor puesto"}</span></div>
       </div>
+
+      <section className="card">
+        <h3>Insignias <span className="note">{earned} de {badges.length}</span></h3>
+        <ul className="badges">
+          {badges.map((b, i) => (
+            <li key={b.id} className={b.earned ? "on" : ""} style={{ animationDelay: `${i * 40}ms` }} title={b.detail}>
+              <span className="bi" aria-hidden="true">{b.icon}</span>
+              <span>
+                <b>{b.name}</b>
+                <br />
+                <span className="note">{b.earned ? b.detail : b.progress ?? b.detail}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <div className="grid">
         <section className="card" style={{ margin: 0 }}>

@@ -52,7 +52,14 @@ export function EventControl({ event, allPlayers, initial }: {
               <button disabled={pending} onClick={() => run(() => setEventStatus(event.id, "checkin"), "Check-in abierto")}>Abrir check-in</button>
             )}
             {event.status !== "finished" && !isLast && (!round || lastDone) && (
-              <button className="pri" disabled={pending} onClick={() => run(() => generateRound(event.id), "Ronda publicada: los jugadores ya ven su mesa")}>
+              <button className="pri" disabled={pending} onClick={() =>
+                start(async () => {
+                  const r = await generateRound(event.id);
+                  if ("error" in r && r.error) return setMsg(r.error);
+                  const sent = "sent" in r ? r.sent : 0;
+                  setMsg(`Ronda publicada: los jugadores ya ven su mesa${sent ? ` (${sent} aviso${sent === 1 ? "" : "s"} al celular)` : ""}`);
+                })
+              }>
                 Generar ronda {(round?.number ?? 0) + 1}
               </button>
             )}
