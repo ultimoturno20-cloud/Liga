@@ -19,6 +19,7 @@ Plataforma de las ligas de Pokémon TCG de Ultimo Turno: la liga presencial de l
 - **Reportes.** Asistencia, jugadores nuevos y créditos entregados y canjeados por mes, en el Panel.
 - **Avisos al celular.** Al publicar cada ronda, cada jugador recibe su mesa y rival (Web Push). En iPhone hay que agregar la página a la pantalla de inicio.
 - **Importar desde TOM.** Se sube el `.tdf` de TOM en la página de la fecha. Se puede subir después de cada ronda: la web agrega las rondas nuevas, actualiza resultados y drops sin duplicar nada, y avisa a los jugadores su mesa. Probado con archivos reales de TOM 1.74.
+- **Subida automática desde la PC del local.** Un programa para Windows (Panel → PC del local) vigila la carpeta de TOM y sube el torneo cada vez que TOM guarda, a la fecha de hoy de la liga Local. Se autentica con un código que se genera y revoca desde el Panel (en la base solo queda su hash). Necesita `SUPABASE_SECRET_KEY` en el servidor. Código en `tools/tom-sync`.
 
 ## Stack
 
