@@ -72,3 +72,20 @@ export async function deletePushSubscription(endpoint: string) {
   await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
   return { ok: true };
 }
+
+export async function updateProfile(input: { name: string; pokemonId: string; tcgLive: string; birthDate: string }) {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Tenés que iniciar sesión" };
+  const birth = input.birthDate.trim();
+  if (birth && !/^\d{4}-\d{2}-\d{2}$/.test(birth)) return { error: "La fecha de nacimiento no es válida" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("update_my_profile", {
+    p_name: input.name,
+    p_pokemon_id: input.pokemonId,
+    p_tcg_live: input.tcgLive,
+    p_birth: birth || null,
+  });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  return { ok: true, playerId: data as string };
+}

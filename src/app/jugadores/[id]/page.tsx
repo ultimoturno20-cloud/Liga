@@ -81,6 +81,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
             {fav ? <> · Juega más con <b>{fav}</b></> : null}
           </p>
         </div>
+        {isMe && <Link className="btn" href="/perfil">Editar perfil</Link>}
       </div>
 
       {isMe && <PushToggle />}
