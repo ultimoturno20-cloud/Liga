@@ -48,6 +48,10 @@ export function LeagueForm({ league, action, submit }: { league?: League; action
         <input id="season_points" name="season_points" defaultValue={(l?.season_points ?? [25, 18, 15, 12, 10, 8, 6, 4]).join(", ")} />
       </label>
       <label>
+        Puntos por asistir a cada fecha
+        <input id="attendance_points" name="attendance_points" type="number" min={0} max={10} defaultValue={l?.attendance_points ?? 1} />
+      </label>
+      <label>
         Créditos por puesto ($)
         <input id="credit_prizes" name="credit_prizes" placeholder="3000, 2000, 1500" defaultValue={(l?.credit_prizes ?? []).join(", ")} />
       </label>
