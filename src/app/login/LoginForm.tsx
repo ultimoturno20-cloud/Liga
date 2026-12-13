@@ -2,6 +2,8 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { authErrorMessage, emailTypo } from "@/lib/signup";
+import { signUpPlayer } from "./actions";
 
 export function LoginForm() {
   const router = useRouter();
@@ -16,34 +18,55 @@ export function LoginForm() {
   async function submit(form: FormData) {
     setBusy(true);
     setError(null);
+    setInfo(null);
     const supabase = createClient();
-    const email = String(form.get("email"));
+    const email = String(form.get("email")).trim();
     const password = String(form.get("password"));
+    const done = () => {
+      router.replace(next);
+      router.refresh();
+    };
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) setError("Email o contraseña incorrectos.");
+      if (!error) return done();
+      if (error.code === "email_not_confirmed") setError("Todavía no confirmaste tu email. Buscá el mail de la liga (fijate en spam).");
       else {
-        router.replace(next);
-        router.refresh();
+        const typo = emailTypo(email);
+        setError(
+          typo
+            ? `Email o contraseña incorrectos. ¿Quisiste decir ${typo}?`
+            : "Email o contraseña incorrectos. Si todavía no tenés cuenta, tocá «Registrate» abajo.",
+        );
       }
     } else {
-      const { data, error } = await supabase.auth.signUp({
+      const fields = {
         email,
         password,
-        options: {
-          emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-          data: {
-            display_name: String(form.get("name") ?? ""),
-            tcg_live_user: String(form.get("tcg") ?? ""),
-            pokemon_id: String(form.get("pid") ?? ""),
+        name: String(form.get("name") ?? ""),
+        tcg: String(form.get("tcg") ?? ""),
+        pid: String(form.get("pid") ?? ""),
+      };
+      const r = await signUpPlayer(fields).catch(() => ({ error: "No pudimos conectarnos. Revisá tu internet y probá de nuevo." }));
+      if ("ok" in r) {
+        // Cuenta creada y confirmada: se entra directo.
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) setError("La cuenta se creó. Entrá con tu email y contraseña.");
+        else return done();
+      } else if ("error" in r) setError(r.error ?? "No pudimos crear la cuenta.");
+      else {
+        // Sin clave del servidor: alta común con mail de confirmación.
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+            data: { display_name: fields.name, tcg_live_user: fields.tcg, pokemon_id: fields.pid },
           },
-        },
-      });
-      if (error) setError(error.message);
-      else if (data.session) {
-        router.replace(next);
-        router.refresh();
-      } else setInfo("Te mandamos un email para confirmar la cuenta.");
+        });
+        if (error) setError(authErrorMessage(error.code, error.message));
+        else if (data.session) return done();
+        else setInfo("Te mandamos un email para confirmar la cuenta. Fijate también en spam.");
+      }
     }
     setBusy(false);
   }
@@ -100,6 +123,7 @@ export function LoginForm() {
             e.preventDefault();
             setMode(mode === "login" ? "signup" : "login");
             setError(null);
+            setInfo(null);
           }}
         >
           {mode === "login" ? "Registrate" : "Entrá"}
