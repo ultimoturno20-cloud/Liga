@@ -4,8 +4,10 @@ import { Suspense } from "react";
 import { LeagueTag } from "@/components/LeagueTag";
 import { getLeague, getLeagueEvents, requireStaff } from "@/lib/data";
 import { fmtDate, fmtTime } from "@/lib/format";
-import { createEvent, updateLeague } from "../../actions";
+import { updateLeague } from "../../actions";
 import { LeagueForm } from "../../LeagueForm";
+import { DeleteEvent } from "./DeleteEvent";
+import { EventCreator } from "./EventCreator";
 
 export default function PanelLeaguePage({ params }: PageProps<"/panel/ligas/[id]">) {
   return (
@@ -43,6 +45,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                       <td><Link href={`/panel/fechas/${e.id}`}><b>Fecha {e.number}</b></Link></td>
                       <td>{fmtDate(e.starts_at)} {fmtTime(e.starts_at)}</td>
                       <td><span className={`pill ${e.status === "running" ? "wait" : e.status === "finished" ? "ok" : ""}`}>{ST[e.status]}</span></td>
+                      <td className="n">{e.status !== "finished" && <DeleteEvent id={e.id} label={`Fecha ${e.number}`} />}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -51,11 +54,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           </section>
           <section className="card">
             <h3>Nueva fecha</h3>
-            <form action={createEvent.bind(null, id)} className="form">
-              <label>Día y hora<input id="starts_at" name="starts_at" type="datetime-local" required /></label>
-              <label>Minutos por ronda<input id="round_minutes" name="round_minutes" type="number" min={10} defaultValue={50} /></label>
-              <button className="pri">Crear fecha</button>
-            </form>
+            <EventCreator leagueId={id} />
           </section>
         </div>
         <section className="card" style={{ margin: 0 }}>
