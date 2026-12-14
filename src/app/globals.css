@@ -212,3 +212,7 @@ fieldset{border:0;padding:0;margin:0}
 .plist details[open] summary{border-bottom:1px solid var(--line)}
 .plist details .pform{padding:14px}
 @media (max-width:640px){.plist summary{grid-template-columns:44px 1fr auto}.plist summary>.note,.plist summary>.pill{display:none}}
+.kinds{margin:0 0 16px;max-width:360px}
+.kinds a{flex:1;text-align:center;color:#fff;text-decoration:none;min-height:38px;line-height:38px;border-radius:9px;font-weight:600}
+.kinds a[aria-current=page]{background:#fff;color:#111}
+.kinds a[aria-current=page] .note{color:#555}

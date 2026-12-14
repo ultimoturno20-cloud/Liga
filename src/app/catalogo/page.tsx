@@ -4,20 +4,22 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/data";
 import { fmtDateShort, money } from "@/lib/format";
-import { PRODUCT_COLS, REDEMPTION_LABEL, productImageUrl, type Product, type RedemptionStatus } from "@/lib/catalog";
+import { KIND_LABEL, PRODUCT_COLS, REDEMPTION_LABEL, productImageUrl, type Product, type ProductKind, type RedemptionStatus } from "@/lib/catalog";
 import { CancelButton, RedeemButton } from "./Redeem";
 
 export const metadata: Metadata = { title: "Catálogo" };
 
-export default function CatalogoPage() {
+export default function CatalogoPage({ searchParams }: PageProps<"/catalogo">) {
   return (
     <Suspense fallback={<p className="empty">Cargando catálogo…</p>}>
-      <Content />
+      <Content searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Content() {
+async function Content({ searchParams }: { searchParams: PageProps<"/catalogo">["searchParams"] }) {
+  const tipo = (await searchParams).tipo;
+  const kind: ProductKind = tipo === "singles" ? "single" : "sealed";
   const [user, supabase] = await Promise.all([getCurrentUser(), createClient()]);
   const pid = user?.playerId ?? null;
   const [{ data: products }, balanceRes, mineRes] = await Promise.all([
@@ -28,7 +30,9 @@ async function Content() {
       : Promise.resolve({ data: [] }),
   ]);
   const balance = (balanceRes.data ?? []).reduce((s, t) => s + t.amount, 0);
-  const list = (products ?? []) as Product[];
+  const all = (products ?? []) as Product[];
+  const count = (k: ProductKind) => all.filter((p) => p.kind === k).length;
+  const list = all.filter((p) => p.kind === kind);
   const cats = [...new Set(list.map((p) => p.category))];
   type Mine = { id: string; price: number; status: RedemptionStatus; note: string | null; created_at: string; products: { name: string } | null };
   const mine = (mineRes.data ?? []) as unknown as Mine[];
@@ -44,6 +48,14 @@ async function Content() {
         {user && <Link className="btn" href="/creditos">Ver mis movimientos</Link>}
       </div>
 
+      <nav className="seg kinds" aria-label="Tipo de producto">
+        {(Object.keys(KIND_LABEL) as ProductKind[]).map((k) => (
+          <Link key={k} href={k === "single" ? "/catalogo?tipo=singles" : "/catalogo"} aria-current={k === kind ? "page" : undefined} replace scroll={false}>
+            {KIND_LABEL[k]} <span className="note">{count(k)}</span>
+          </Link>
+        ))}
+      </nav>
+
       {list.length ? (
         cats.map((c) => (
           <section key={c} className="card">
@@ -56,7 +68,7 @@ async function Content() {
                   <li key={p.id} className={soldOut ? "out" : ""}>
                     <div className="pimg">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {img ? <img src={img} alt={p.name} loading="lazy" /> : <span aria-hidden="true">🎁</span>}
+                      {img ? <img src={img} alt={p.name} loading="lazy" /> : <span aria-hidden="true">{p.kind === "single" ? "🃏" : "🎁"}</span>}
                     </div>
                     <div className="pbody">
                       <b>{p.name}</b>
@@ -72,7 +84,7 @@ async function Content() {
           </section>
         ))
       ) : (
-        <section className="card"><p className="empty">Todavía no hay productos en el catálogo.</p></section>
+        <section className="card"><p className="empty">{kind === "single" ? "Todavía no hay singles en el catálogo." : "Todavía no hay productos sellados en el catálogo."}</p></section>
       )}
 
       {mine.length > 0 && (
