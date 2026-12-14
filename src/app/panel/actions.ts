@@ -76,6 +76,26 @@ export async function createEvent(leagueId: string, f: FormData) {
   revalidatePath(`/panel/ligas/${leagueId}`);
 }
 
+/** Borra una fecha creada por error (no si ya terminó) y corre la numeración de las siguientes. */
+export async function deleteEvent(eventId: string) {
+  const { supabase } = await staff();
+  const { data: ev } = await supabase.from("events").select("league_id, number, status").eq("id", eventId).maybeSingle();
+  if (!ev) return { error: "Esa fecha ya no existe." };
+  if (ev.status === "finished") return { error: "Ya terminó: no se puede borrar." };
+  const { error } = await supabase.from("events").delete().eq("id", eventId);
+  if (error) return { error: error.message };
+  const { data: later } = await supabase
+    .from("events")
+    .select("id, number")
+    .eq("league_id", ev.league_id)
+    .gt("number", ev.number)
+    .order("number");
+  for (const e of later ?? []) await supabase.from("events").update({ number: e.number - 1 }).eq("id", e.id);
+  revalidatePath(`/panel/ligas/${ev.league_id}`);
+  revalidatePath(`/ligas/${ev.league_id}`);
+  return { ok: true as const };
+}
+
 export async function setEventStatus(eventId: string, status: "scheduled" | "checkin") {
   const { supabase } = await staff();
   await supabase.from("events").update({ status }).eq("id", eventId);
