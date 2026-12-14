@@ -11,7 +11,7 @@ import { getCurrentUser, getPlayerMatches } from "@/lib/data";
 import { fmtDateShort } from "@/lib/format";
 import { avatarUrl } from "@/lib/avatar";
 import { computeBadges } from "@/lib/badges";
-import { titleText } from "@/lib/titles";
+import { PlayerTitle } from "@/components/PlayerTitle";
 import { FounderButton } from "./FounderButton";
 import { playerRecord, winRate } from "@/lib/stats";
 import type { LeagueKind } from "@/lib/types";
@@ -40,7 +40,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
   const [{ data: player }, { data: eps }, matches, { data: decks }, user] = await Promise.all([
-    supabase.from("players").select("id, display_name, tcg_live_user, profile_id, founder, avatar_path, title").eq("id", id).maybeSingle(),
+    supabase.from("players").select("id, display_name, tcg_live_user, profile_id, founder, avatar_path, title, motto").eq("id", id).maybeSingle(),
     supabase
       .from("event_players")
       .select("event_id, final_rank, dropped, events(number, starts_at, status, league_id, leagues(id, name, kind))")
@@ -85,7 +85,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           <h1 style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
             {player.display_name} {player.founder && <span className="founder">🏅 Fundador</span>}
           </h1>
-          {titleText(player.title) && <p className="ptitle">{titleText(player.title)}</p>}
+          <PlayerTitle title={player.title} motto={player.motto} />
           <p className="note" style={{ margin: "6px 0 0" }}>
             {player.tcg_live_user ? <>TCG Live: <b>{player.tcg_live_user}</b> · </> : null}
             {player.profile_id ? "Con cuenta" : "Sin cuenta todavía"}

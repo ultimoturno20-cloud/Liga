@@ -25,7 +25,7 @@ async function Content() {
   const supabase = await createClient();
   const [{ data: profile }, { data: player }] = await Promise.all([
     supabase.from("profiles").select("display_name, birth_date").eq("id", user.id).single(),
-    supabase.from("players").select("id, display_name, pokemon_id, tcg_live_user, avatar_path, title").eq("profile_id", user.id).maybeSingle(),
+    supabase.from("players").select("id, display_name, pokemon_id, tcg_live_user, avatar_path, title, motto").eq("profile_id", user.id).maybeSingle(),
   ]);
   const badges = player ? await loadBadges(supabase, player.id) : [];
   const earned = new Set(badges.filter((b) => b.earned).map((b) => b.id));
@@ -33,8 +33,9 @@ async function Content() {
   const titles = TITLES.filter((t) => t.badge !== "fundador" || earned.has("fundador")).map((t) => ({
     id: t.id,
     text: t.text,
+    color: t.color,
     unlocked: titleUnlocked(t.id, earned),
-    lock: t.badge ? badgeName.get(t.badge) ?? t.badge : undefined,
+    lock: badgeName.get(t.badge) ?? t.badge,
   }));
   return (
     <>
@@ -53,7 +54,7 @@ async function Content() {
       {player && (
         <section className="card" style={{ maxWidth: 640 }}>
           <h3>Tu título</h3>
-          <TitlePicker current={player.title ?? null} options={titles} />
+          <TitlePicker title={player.title ?? null} motto={player.motto ?? null} options={titles} />
         </section>
       )}
       <section className="card" style={{ maxWidth: 640 }}>

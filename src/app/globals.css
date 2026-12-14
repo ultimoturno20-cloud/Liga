@@ -165,12 +165,26 @@ fieldset{border:0;padding:0;margin:0}
 .badges li.founder-badge{grid-column:1/-1;opacity:1;filter:none;border-color:var(--yel);background:linear-gradient(120deg,#3a2d08,#1a1505 55%,var(--panel));box-shadow:0 0 30px -12px rgba(255,210,63,.8)}
 .badges li.founder-badge .bi{background:linear-gradient(135deg,#ffe58a,#e0a800);box-shadow:0 0 18px -2px rgba(255,210,63,.9)}
 .avpick{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-/* Títulos del jugador */
-.ptitle{display:inline-block;font:600 15px var(--font-chakra),"Chakra Petch";letter-spacing:.04em;color:var(--red,#ff3b30);margin:4px 0 0}
-.ptitle::before{content:"« "}.ptitle::after{content:" »"}
-.ptitle.sm{display:block;font-size:12px;margin:2px 0 0;opacity:.9}
+/* Títulos del jugador: frase libre (gris) o título especial con color */
+.ptitle{display:inline-block;font:600 15px var(--font-chakra),"Chakra Petch";letter-spacing:.04em;margin:4px 0 0}
+.ptitle.free{color:var(--mute);font-style:italic}
+.ptitle.free::before{content:"“"}.ptitle.free::after{content:"”"}
+.ptitle.sm{display:block;font-size:12px;margin:2px 0 0}
+.ptitle.tc{background:var(--tc);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 8px var(--tcg));text-transform:uppercase;letter-spacing:.08em}
+.tc-bronce{--tc:linear-gradient(90deg,#e0a370,#b0703a);--tcg:rgba(205,127,50,.45)}
+.tc-plata{--tc:linear-gradient(90deg,#f2f4f8,#9aa3b2);--tcg:rgba(200,210,225,.4)}
+.tc-oro{--tc:linear-gradient(90deg,#ffe58a,#ffd23f 50%,#e0a800);--tcg:rgba(255,210,63,.55)}
+.tc-fuego{--tc:linear-gradient(90deg,#ffb347,#ff3b30);--tcg:rgba(255,80,40,.5)}
+.tc-rayo{--tc:linear-gradient(90deg,#fff36b,#ffc400);--tcg:rgba(255,220,0,.5)}
+.tc-agua{--tc:linear-gradient(90deg,#7fd4ff,#2f7bff);--tcg:rgba(60,150,255,.5)}
+.tc-planta{--tc:linear-gradient(90deg,#9cff8a,#2fbf5a);--tcg:rgba(60,220,110,.45)}
+.tc-psiquico{--tc:linear-gradient(90deg,#ff8ad8,#a55cff);--tcg:rgba(190,90,255,.5)}
+.tc-leyenda{--tc:linear-gradient(90deg,#ff3b30,#ffd23f,#3ddc84,#2f7bff,#a55cff,#ff3b30);--tcg:rgba(255,255,255,.35)}
+.tc-fundador{--tc:linear-gradient(90deg,#fff2b8,#ffd23f 40%,#e0a800 70%,#fff2b8);--tcg:rgba(255,210,63,.7)}
+.ptitle.tc-leyenda,.ptitle.tc-fundador{background-size:200% 100%;animation:sweep 4s linear infinite}
 .titles{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:0;list-style:none}
-.titles button{flex:none;height:auto;padding:8px 12px;border-radius:99px;font-size:14px;line-height:1.2}
-.titles button.on{background:var(--red,#ff3b30);border-color:var(--red,#ff3b30);color:#fff}
-.titles button:disabled{opacity:.45;cursor:not-allowed}
+.titles button{flex:none;height:auto;padding:8px 12px;border-radius:12px;font-size:14px;line-height:1.2;text-align:left}
+.titles button.tc:not(:disabled){border-color:transparent;background:linear-gradient(var(--panel2),var(--panel2)) padding-box,var(--tc) border-box;border:1.5px solid transparent;box-shadow:0 0 16px -8px var(--tcg)}
+.titles button.tc.on{background:var(--tc);color:#111;box-shadow:0 0 20px -4px var(--tcg)}
+.titles button:disabled{opacity:.4;cursor:not-allowed}
 .titles button small{display:block;font-size:11px;opacity:.8}
