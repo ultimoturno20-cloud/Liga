@@ -188,3 +188,27 @@ fieldset{border:0;padding:0;margin:0}
 .titles button.tc.on{background:var(--tc);color:#111;box-shadow:0 0 20px -4px var(--tcg)}
 .titles button:disabled{opacity:.4;cursor:not-allowed}
 .titles button small{display:block;font-size:11px;opacity:.8}
+/* Catálogo */
+.products{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.products li{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel2)}
+.products li.out{opacity:.55}
+.products .pimg{aspect-ratio:4/3;background:#0d0d10;display:grid;place-items:center;font-size:48px}
+.products .pimg img{width:100%;height:100%;object-fit:contain}
+.products .pbody{display:grid;gap:6px;padding:12px;flex:1;align-content:start}
+.products .price{font:700 20px var(--font-chakra),"Chakra Petch";color:var(--yel)}
+.pform{display:grid;grid-template-columns:160px 1fr;gap:16px;align-items:start}
+.pform .pimg{aspect-ratio:1;border:1px solid var(--line);border-radius:12px;background:#0d0d10;display:grid;place-items:center;font-size:40px;overflow:hidden}
+.pform .pimg img{width:100%;height:100%;object-fit:contain}
+.pform .pfields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pform .pfields .wide{grid-column:1/-1}
+.pform label.check{display:flex;gap:8px;align-items:center;align-self:end}
+.pform label.check input{width:auto}
+@media (max-width:640px){.pform{grid-template-columns:1fr}.pform .pimg{max-width:160px}.pform .pfields{grid-template-columns:1fr}}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plist details{border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.plist summary{display:grid;grid-template-columns:44px 1fr auto auto auto;gap:12px;align-items:center;padding:8px 12px;cursor:pointer;list-style:none}
+.plist summary::-webkit-details-marker{display:none}
+.plist summary img,.plist summary .ph{width:44px;height:44px;border-radius:8px;object-fit:cover;display:grid;place-items:center;background:#0d0d10;font-size:22px}
+.plist details[open] summary{border-bottom:1px solid var(--line)}
+.plist details .pform{padding:14px}
+@media (max-width:640px){.plist summary{grid-template-columns:44px 1fr auto}.plist summary>.note,.plist summary>.pill{display:none}}

@@ -31,7 +31,7 @@ async function Content() {
   const bal = new Map((balances ?? []).map((b) => [b.player_id, b.balance]));
   return (
     <>
-      <div className="hero"><div><p className="note" style={{ margin: "0 0 6px" }}>Panel del organizador</p><h1>Ligas y créditos</h1></div><div className="row"><Link className="btn" href="/panel/pc">PC del local</Link><Link className="btn" href="/panel/reportes">Ver reportes</Link></div></div>
+      <div className="hero"><div><p className="note" style={{ margin: "0 0 6px" }}>Panel del organizador</p><h1>Ligas y créditos</h1></div><div className="row"><Link className="btn" href="/panel/catalogo">Catálogo</Link><Link className="btn" href="/panel/pc">PC del local</Link><Link className="btn" href="/panel/reportes">Ver reportes</Link></div></div>
       <div className="grid">
         <div>
           <section className="card">
@@ -60,7 +60,7 @@ async function Content() {
                   ))}
                 </select>
               </label>
-              <label>Monto<input id="amount" name="amount" type="number" inputMode="numeric" min={1} step={100} defaultValue={1000} required /></label>
+              <label>Monto<input id="amount" name="amount" type="number" inputMode="numeric" min={1} step={1} defaultValue={1000} required /></label>
               <label>Motivo<input id="reason" name="reason" placeholder="Canje en el local" /></label>
               <div className="row">
                 <button className="pri" name="sign" value="+">Sumar</button>
