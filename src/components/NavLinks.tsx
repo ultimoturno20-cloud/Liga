@@ -7,6 +7,7 @@ export function NavLinks({ staff, loggedIn }: { staff: boolean; loggedIn: boolea
   const path = usePathname();
   const links = [
     { href: "/ligas", label: "Ligas" },
+    { href: "/catalogo", label: "Catálogo" },
     ...(loggedIn ? [{ href: "/creditos", label: "Créditos" }] : []),
     ...(staff ? [{ href: "/panel", label: "Panel" }] : []),
   ];

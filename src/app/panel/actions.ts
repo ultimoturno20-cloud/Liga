@@ -242,3 +242,49 @@ export async function revokeStoreToken(id: string) {
   revalidatePath("/panel/pc");
   return { ok: true as const };
 }
+
+export type ProductInput = {
+  id?: string;
+  name: string;
+  description: string;
+  category: string;
+  price: number;
+  stock: number | null;
+  image_path: string | null;
+  active: boolean;
+  sort: number;
+};
+
+/** Crea o edita un producto del catálogo de canje. */
+export async function saveProduct(p: ProductInput) {
+  const { supabase } = await staff();
+  const row = {
+    name: p.name.replace(/\s+/g, " ").trim(),
+    description: p.description.trim() || null,
+    category: p.category.replace(/\s+/g, " ").trim() || "Otros",
+    price: Math.round(p.price),
+    stock: p.stock === null || Number.isNaN(p.stock) ? null : Math.max(0, Math.round(p.stock)),
+    image_path: p.image_path,
+    active: p.active,
+    sort: Math.round(p.sort) || 0,
+  };
+  if (row.name.length < 2) return { error: "Poné un nombre." };
+  if (!(row.price > 0)) return { error: "El precio tiene que ser mayor a 0." };
+  const q = p.id ? supabase.from("products").update(row).eq("id", p.id) : supabase.from("products").insert(row);
+  const { error } = await q;
+  if (error) return { error: error.message };
+  revalidatePath("/panel/catalogo");
+  revalidatePath("/catalogo");
+  return { ok: true as const };
+}
+
+/** Entregar o rechazar un pedido de canje (al rechazar se devuelven los créditos). */
+export async function resolveRedemption(id: string, status: "delivered" | "rejected", note?: string) {
+  const { supabase } = await staff();
+  const { error } = await supabase.rpc("resolve_redemption", { p_id: id, p_status: status, p_note: note ?? null });
+  if (error) return { error: error.message };
+  revalidatePath("/panel/catalogo");
+  revalidatePath("/catalogo");
+  revalidatePath("/creditos");
+  return { ok: true as const };
+}
