@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { pushConfigured, sendPushes, type PushMessage, type PushSub } from "./push";
+import { pushToProfiles } from "./notify";
+import { pushConfigured, type PushMessage } from "./push";
 import { suggestedRounds } from "./swiss";
 import type { TomTournament } from "./tom";
 import { planTomSync, type DbMatch, type FileMatch } from "./tomSync";
@@ -166,11 +167,6 @@ export async function notifyRound(
     const prof = r.names.get(pid)?.profile;
     if (prof) byProfile.set(prof, msg);
   }
-  if (!byProfile.size) return 0;
-  const { data: subs } = await supabase.from("push_subscriptions").select("endpoint, p256dh, auth, profile_id").in("profile_id", [...byProfile.keys()]);
-  const items = ((subs ?? []) as (PushSub & { profile_id: string })[]).map((s) => ({ sub: s, msg: byProfile.get(s.profile_id)! }));
-  const gone = await sendPushes(items);
-  if (gone.length) await supabase.from("push_subscriptions").delete().in("endpoint", gone);
-  return items.length - gone.length;
+  return pushToProfiles(supabase, byProfile);
 }
 

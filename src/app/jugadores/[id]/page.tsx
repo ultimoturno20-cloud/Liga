@@ -14,6 +14,7 @@ import { computeBadges } from "@/lib/badges";
 import { PlayerTitle } from "@/components/PlayerTitle";
 import { FounderButton } from "./FounderButton";
 import { playerRecord, winRate } from "@/lib/stats";
+import { playerStats } from "@/lib/playerStats";
 import type { LeagueKind } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Jugador" };
@@ -34,6 +35,9 @@ type EventInfo = {
   dropped: boolean;
   events: { number: number; starts_at: string; status: string; league_id: string; leagues: { id: string; name: string; kind: LeagueKind } };
 };
+
+const STREAK_LETTER = { w: "V", l: "D", t: "E" } as const;
+const STREAK_WORD = { w: "victoria", l: "derrota", t: "empate" } as const;
 
 async function Content({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -67,6 +71,20 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     decks: [...deckOf.entries()].map(([eventId, archetype]) => ({ eventId, archetype })),
     founder: player.founder,
   });
+  const st = playerStats(
+    id,
+    matches,
+    events.map((e) => ({
+      eventId: e.event_id,
+      startsAt: e.events.starts_at,
+      rank: e.final_rank,
+      finished: e.events.status === "finished",
+      leagueId: e.events.leagues.id,
+      leagueName: e.events.leagues.name,
+      leagueKind: e.events.leagues.kind,
+    })),
+    [...deckOf.entries()].map(([eventId, archetype]) => ({ eventId, archetype })),
+  );
   const earned = badges.filter((b) => b.earned && b.id !== "fundador").length;
   const totalBadges = badges.filter((b) => b.id !== "fundador").length;
 
@@ -107,6 +125,84 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         <div className="stat"><b>{Math.round(winRate(total) * 100)}%</b><span>Partidas ganadas{byes ? ` (${byes} bye${byes > 1 ? "s" : ""})` : ""}</span></div>
         <div className="stat"><b>{top8}</b><span>Veces en el top 8</span></div>
         <div className="stat"><b>{best ? `${best}°` : "-"}</b><span>{wins ? `Mejor puesto, ${wins} fecha${wins > 1 ? "s" : ""} ganada${wins > 1 ? "s" : ""}` : "Mejor puesto"}</span></div>
+      </div>
+
+      {st.form.length > 0 && (
+        <section className="card">
+          <h3>Rachas y forma</h3>
+          <div className="stats" style={{ marginBottom: 14 }}>
+            <div className="stat">
+              <b className={st.current?.kind === "w" ? "ok-t" : st.current?.kind === "l" ? "bad-t" : ""}>{st.current ? `${st.current.length}${STREAK_LETTER[st.current.kind]}` : "-"}</b>
+              <span>{st.current ? `Racha actual: ${st.current.length} ${STREAK_WORD[st.current.kind]}${st.current.length > 1 ? "s" : ""} seguida${st.current.length > 1 ? "s" : ""}` : "Racha actual"}</span>
+            </div>
+            <div className="stat"><b>{st.bestWinStreak}</b><span>Mejor racha de victorias</span></div>
+            <div className="stat"><b>{st.bestUnbeaten}</b><span>Partidas seguidas sin perder</span></div>
+            <div className="stat"><b>{st.bestTop8Run}</b><span>{st.currentTop8Run ? `Top 8 seguidos (viene de ${st.currentTop8Run})` : "Top 8 seguidos"}</span></div>
+          </div>
+          <p className="note" style={{ margin: "0 0 8px" }}>Últimas {st.form.length} partidas, de la más vieja a la más nueva (sin byes)</p>
+          <ol className="formdots" aria-label="Últimas partidas">
+            {st.form.map((o, i) => (
+              <li key={i} className={o} title={STREAK_WORD[o]}>{STREAK_LETTER[o]}</li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      <div className="grid" style={{ margin: "20px 0" }}>
+        <section className="card" style={{ margin: 0 }}>
+          <h3>Mazos usados</h3>
+          {st.decks.length ? (
+            <div className="scroll">
+              <table>
+                <thead><tr><th>Mazo</th><th className="n">V-D-E</th></tr></thead>
+                <tbody>
+                  {st.decks.map((d) => (
+                    <tr key={d.name}>
+                      <td>
+                        {d.name}
+                        <div className="note">
+                          {d.events} fecha{d.events > 1 ? "s" : ""}
+                          {d.wins + d.losses + d.ties ? ` · ${Math.round(d.winRate * 100)}% ganadas` : ""}
+                        </div>
+                        <div className="note">{d.top8} top 8{d.bestRank ? ` · mejor puesto ${d.bestRank}°` : ""}</div>
+                      </td>
+                      <td className="n">{d.wins}-{d.losses}-{d.ties}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="empty">Todavía no cargó ningún mazo.</p>
+          )}
+        </section>
+        <section className="card" style={{ margin: 0 }}>
+          <h3>Récord por liga</h3>
+          {st.leagues.length ? (
+            <div className="scroll">
+            <table>
+              <thead><tr><th>Liga</th><th className="n">V-D-E</th></tr></thead>
+              <tbody>
+                {st.leagues.map((l) => (
+                  <tr key={l.leagueId}>
+                    <td>
+                      <Link href={`/ligas/${l.leagueId}`}>{l.name}</Link> <LeagueTag kind={l.kind} />
+                      <div className="note">{l.events} fecha{l.events > 1 ? "s" : ""} · {Math.round(l.winRate * 100)}% ganadas</div>
+                      <div className="note">
+                        {l.top8} top 8
+                        {l.wins1st ? ` · ${l.wins1st} ganada${l.wins1st > 1 ? "s" : ""}` : l.bestRank ? ` · mejor puesto ${l.bestRank}°` : ""}
+                      </div>
+                    </td>
+                    <td className="n">{l.wins}-{l.losses}-{l.ties}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            </div>
+          ) : (
+            <p className="empty">Todavía no jugó ninguna liga.</p>
+          )}
+        </section>
       </div>
 
       <section className="card">

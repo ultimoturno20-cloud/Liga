@@ -7,6 +7,8 @@ import type { Result } from "@/lib/swiss";
 import { parseTdf, type TomTournament } from "@/lib/tom";
 import { addPlayer, closeEvent, confirmMatch, generateRound, importTom, setEventStatus, setPlayerFlag } from "../../actions";
 
+const avisos = (n = 0) => (n ? ` (${n} aviso${n === 1 ? "" : "s"} al celular)` : "");
+
 type Ev = { id: string; status: string; total_rounds: number | null; checkin_code: string; ends: string | null; tom: string | null };
 
 export function EventControl({ event, allPlayers, initial }: {
@@ -49,7 +51,10 @@ export function EventControl({ event, allPlayers, initial }: {
           </p>
           <div className="row">
             {event.status === "scheduled" && (
-              <button disabled={pending} onClick={() => run(() => setEventStatus(event.id, "checkin"), "Check-in abierto")}>Abrir check-in</button>
+              <button disabled={pending} onClick={() => start(async () => {
+                const r = await setEventStatus(event.id, "checkin");
+                setMsg(`Check-in abierto${avisos(r.sent)}`);
+              })}>Abrir check-in</button>
             )}
             {event.status !== "finished" && !event.tom && !isLast && (!round || lastDone) && (
               <button className="pri" disabled={pending} onClick={() =>
@@ -57,14 +62,18 @@ export function EventControl({ event, allPlayers, initial }: {
                   const r = await generateRound(event.id);
                   if ("error" in r && r.error) return setMsg(r.error);
                   const sent = "sent" in r ? r.sent : 0;
-                  setMsg(`Ronda publicada: los jugadores ya ven su mesa${sent ? ` (${sent} aviso${sent === 1 ? "" : "s"} al celular)` : ""}`);
+                  setMsg(`Ronda publicada: los jugadores ya ven su mesa${avisos(sent)}`);
                 })
               }>
                 Generar ronda {(round?.number ?? 0) + 1}
               </button>
             )}
             {event.status !== "finished" && isLast && lastDone && (
-              <button className="pri" disabled={pending} onClick={() => run(() => closeEvent(event.id), "Fecha cerrada: puestos y créditos asignados")}>
+              <button className="pri" disabled={pending} onClick={() => start(async () => {
+                const r = await closeEvent(event.id);
+                if ("error" in r && r.error) return setMsg(r.error);
+                setMsg(`Fecha cerrada: puestos y créditos asignados${avisos("sent" in r ? r.sent : 0)}`);
+              })}>
                 Cerrar fecha y asignar créditos
               </button>
             )}
