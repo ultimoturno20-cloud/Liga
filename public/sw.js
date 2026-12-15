@@ -1,4 +1,4 @@
-// Service worker de la liga: muestra los avisos de cada ronda.
+// Service worker de la liga: muestra los avisos (fechas, rondas y resultados).
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 

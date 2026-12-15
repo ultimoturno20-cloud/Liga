@@ -70,6 +70,9 @@ export function EventCreator({ leagueId, defaultCapacity, defaultFee }: { league
         <label>Cupo (vacío = sin límite)<input id="capacity" name="capacity" type="number" min={2} max={512} defaultValue={defaultCapacity ?? ""} /></label>
         <label>Entrada en $ (0 = gratis)<input id="entry_fee" name="entry_fee" type="number" min={0} step={100} defaultValue={defaultFee} /></label>
       </div>
+      <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <input type="checkbox" name="notify" defaultChecked style={{ width: "auto" }} /> Avisar a los jugadores al celular
+      </label>
       <button className="pri">Crear fecha: {pretty(date)} a las {time}</button>
     </form>
   );

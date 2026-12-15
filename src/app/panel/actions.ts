@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { eventStandings, getCurrentUser, getEventSnapshot, toMatchLike } from "@/lib/data";
 import { pairNextRound, suggestedRounds, type Result } from "@/lib/swiss";
 import type { TomTournament } from "@/lib/tom";
+import { checkinNotice, newEventNotice, resultNotices } from "@/lib/notices";
+import { byPlayerToProfile, pushToAll, pushToProfiles } from "@/lib/notify";
 import { notifyRound, syncTomEvent } from "@/lib/tomImport";
 import { hashStoreToken, newStoreToken } from "@/lib/storeToken";
 import { parseCapacity, parseFee } from "@/lib/registration";
@@ -72,16 +74,25 @@ export async function createEvent(leagueId: string, f: FormData) {
   const fee = parseFee(str(f.get("entry_fee")));
   if (capacity !== null && typeof capacity === "object") throw new Error(capacity.error);
   if (typeof fee === "object") throw new Error(fee.error);
-  const { error } = await supabase.from("events").insert({
-    league_id: leagueId,
-    number: (last?.number ?? 0) + 1,
-    starts_at: arTime(f.get("starts_at")),
-    round_minutes: Number(f.get("round_minutes")) || 50,
-    capacity,
-    entry_fee: fee,
-  });
+  const { data: ev, error } = await supabase
+    .from("events")
+    .insert({
+      league_id: leagueId,
+      number: (last?.number ?? 0) + 1,
+      starts_at: arTime(f.get("starts_at")),
+      round_minutes: Number(f.get("round_minutes")) || 50,
+      capacity,
+      entry_fee: fee,
+    })
+    .select("id, number, starts_at, leagues(name)")
+    .single();
   if (error) throw new Error(error.message);
   revalidatePath(`/panel/ligas/${leagueId}`);
+  revalidatePath(`/ligas/${leagueId}`);
+  if (f.get("notify") === "on") {
+    const leagueName = (ev.leagues as unknown as { name: string } | null)?.name ?? "Ultimo Turno";
+    await pushToAll(supabase, newEventNotice({ id: ev.id, leagueId, leagueName, number: ev.number, startsAt: ev.starts_at }));
+  }
 }
 
 /** Borra una fecha creada por error (no si ya terminó) y corre la numeración de las siguientes. */
@@ -106,8 +117,21 @@ export async function deleteEvent(eventId: string) {
 
 export async function setEventStatus(eventId: string, status: "scheduled" | "checkin") {
   const { supabase } = await staff();
-  await supabase.from("events").update({ status }).eq("id", eventId);
+  const { data: ev } = await supabase
+    .from("events")
+    .update({ status })
+    .eq("id", eventId)
+    .neq("status", status)
+    .select("id, number, league_id, leagues(name)")
+    .maybeSingle();
   revalidatePath(`/panel/fechas/${eventId}`);
+  // Aviso solo la primera vez que se abre el check-in.
+  if (ev && status === "checkin") {
+    const leagueName = (ev.leagues as unknown as { name: string } | null)?.name ?? "Ultimo Turno";
+    const sent = await pushToAll(supabase, checkinNotice({ id: ev.id, leagueId: ev.league_id, leagueName, number: ev.number }));
+    return { ok: true as const, sent };
+  }
+  return { ok: true as const, sent: 0 };
 }
 
 export async function addPlayer(eventId: string, f: FormData) {
@@ -196,8 +220,9 @@ export async function closeEvent(eventId: string) {
   const { user, supabase } = await staff();
   const snap = await getEventSnapshot(eventId);
   if (snap.matches.some((m) => m.player2_id && !m.confirmed)) return { error: "Hay resultados sin confirmar." };
-  const { data: ev } = await supabase.from("events").select("number, league_id, leagues(credit_prizes)").eq("id", eventId).single();
+  const { data: ev } = await supabase.from("events").select("number, league_id, status, leagues(credit_prizes)").eq("id", eventId).single();
   if (!ev) return { error: "Fecha inexistente" };
+  if (ev.status === "finished") return { error: "La fecha ya está cerrada." };
   const table = eventStandings(snap);
   for (const [i, r] of table.entries()) {
     await supabase.from("event_players").update({ final_rank: i + 1 }).eq("event_id", eventId).eq("player_id", r.id);
@@ -219,7 +244,13 @@ export async function closeEvent(eventId: string) {
   if (lastRound) await supabase.from("rounds").update({ status: "finished" }).eq("id", lastRound.id);
   await supabase.from("events").update({ status: "finished" }).eq("id", eventId);
   revalidatePath(`/panel/fechas/${eventId}`);
-  return { ok: true, credited: tx.length };
+  const notices = resultNotices(
+    { id: eventId, leagueId: ev.league_id, number: ev.number },
+    table,
+    new Map(tx.map((t) => [t.player_id, t.amount])),
+  );
+  const sent = await pushToProfiles(supabase, await byPlayerToProfile(supabase, notices));
+  return { ok: true, credited: tx.length, sent };
 }
 
 export async function adjustCredits(f: FormData) {

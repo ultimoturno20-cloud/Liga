@@ -11,7 +11,7 @@ function keyBytes(b64: string) {
 
 type State = "loading" | "unsupported" | "ios" | "denied" | "off" | "on";
 
-/** Botón para activar los avisos de cada ronda en este dispositivo. */
+/** Botón para activar los avisos de la liga (fechas, rondas y resultados) en este dispositivo. */
 export function PushToggle() {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
@@ -85,10 +85,10 @@ export function PushToggle() {
     <div className="push">
       <span className="bi" aria-hidden="true">🔔</span>
       <div style={{ flex: 1 }}>
-        <b>Avisos de ronda</b>
+        <b>Avisos de la liga</b>
         <div className="note">
-          {state === "on" && "Activados en este dispositivo. Te avisamos tu mesa y rival apenas sale cada ronda."}
-          {state === "off" && "Recibí tu mesa y rival en el celular apenas sale cada ronda."}
+          {state === "on" && "Activados en este dispositivo. Te avisamos cuando hay fecha nueva, tu mesa en cada ronda y cómo te fue al terminar."}
+          {state === "off" && "Enterate al toque de cada fecha nueva, tu mesa y rival en cada ronda y tu puesto al terminar."}
           {state === "denied" && "Bloqueaste las notificaciones. Habilitalas en la configuración del navegador para este sitio."}
           {state === "ios" && "En iPhone: tocá Compartir y \"Agregar a inicio\", abrí la liga desde ese ícono y activalos ahí."}
         </div>
