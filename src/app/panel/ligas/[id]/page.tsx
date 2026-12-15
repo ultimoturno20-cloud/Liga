@@ -32,6 +32,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           <p className="note" style={{ margin: "0 0 6px" }}><Link href="/panel">Panel</Link> · Liga</p>
           <h1 style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>{league.name} <LeagueTag kind={league.kind} /></h1>
         </div>
+        <Link className="btn" href={`/ligas/${league.id}`}>Ver como jugador</Link>
       </div>
       <div className="grid">
         <div>

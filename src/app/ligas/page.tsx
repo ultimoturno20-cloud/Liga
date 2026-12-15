@@ -41,12 +41,16 @@ async function LeagueSections() {
   const mem = members ?? [];
   const count = (id: string) => mem.filter((m) => m.league_id === id).length;
   const joined = (id: string) => !!user?.playerId && mem.some((m) => m.league_id === id && m.player_id === user.playerId);
-  const by = (s: League["status"]) => leagues.filter((l) => l.status === s);
+  // Una liga "próxima" con una fecha en check-in o en juego ya está en curso, aunque nadie le haya cambiado el estado.
+  const isLive = (id: string) => evs.some((e) => e.league_id === id && (e.status === "running" || e.status === "checkin"));
+  const statusOf = (l: League): League["status"] => (l.status === "upcoming" && isLive(l.id) ? "active" : l.status);
+  const by = (s: League["status"]) => leagues.filter((l) => statusOf(l) === s);
 
   const card = (l: League) => {
     const le = evs.filter((e) => e.league_id === l.id);
     const live = le.find((e) => e.status === "running" || e.status === "checkin");
     const next = le.find((e) => e.status === "scheduled");
+    const st = statusOf(l);
     return (
       <article key={l.id} className={`lc ${live ? "now" : ""}`}>
         {live && (
@@ -59,9 +63,9 @@ async function LeagueSections() {
           {l.name} <LeagueTag kind={l.kind} />
         </h3>
         <dl>
-          {l.status === "upcoming" && <><dt>Empieza</dt><dd>{fmtDate(l.starts_on)}</dd></>}
+          {st === "upcoming" && <><dt>Empieza</dt><dd>{fmtDate(l.starts_on)}</dd></>}
           {l.status === "finished" && <><dt>Jugada</dt><dd>{fmtDateShort(l.starts_on)} al {fmtDateShort(l.ends_on)}</dd></>}
-          {l.status === "active" && next && <><dt>Próxima</dt><dd>Fecha {next.number}, {fmtDate(next.starts_at)}</dd></>}
+          {st === "active" && next && <><dt>Próxima</dt><dd>Fecha {next.number}, {fmtDate(next.starts_at)}</dd></>}
           <dt>Formato</dt>
           <dd>{l.format} · mejor de {l.best_of}{l.top_cut ? ` · top ${l.top_cut}` : ""}</dd>
           <dt>Fechas</dt>
@@ -70,12 +74,8 @@ async function LeagueSections() {
           <dd>{count(l.id)}{l.capacity ? ` de ${l.capacity}` : ""}</dd>
         </dl>
         <div className="row">
-          {l.status !== "upcoming" && (
-            <>
-              <Link className={`btn ${live ? "pri" : ""}`} href={`/ligas/${l.id}`}>{live ? "Ver en vivo" : "Ver liga"}</Link>
-              <Link className="btn" href={`/ligas/${l.id}/tabla`}>Tabla</Link>
-            </>
-          )}
+          <Link className={`btn ${live ? "pri" : ""}`} href={`/ligas/${l.id}`}>{live ? "Ver en vivo" : "Ver liga"}</Link>
+          {st !== "upcoming" && <Link className="btn" href={`/ligas/${l.id}/tabla`}>Tabla</Link>}
           {l.status !== "finished" && user && !user.isStaff && <JoinButton leagueId={l.id} joined={joined(l.id)} />}
           {user?.isStaff && <Link className="btn" href={`/panel/ligas/${l.id}`}>Gestionar</Link>}
         </div>
