@@ -234,3 +234,8 @@ button.danger{min-height:34px;padding:0 12px;font-size:14px;background:#e3261b;b
 .evform .chips select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);padding:0 10px}
 .evform .on{border-color:#ff4d42!important;box-shadow:0 0 0 1px #ff4d42}
 .evform .chips select{width:auto;flex:none}
+.formdots{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0}
+.formdots li{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font:700 14px var(--font-chakra),"Chakra Petch";border:1px solid currentColor}
+.formdots li.w{color:var(--ok)}.formdots li.l{color:var(--red)}.formdots li.t{color:var(--yel)}
+.formdots li:last-child{box-shadow:0 0 0 2px currentColor}
+.stat b.ok-t{color:var(--ok)}.stat b.bad-t{color:var(--red)}
