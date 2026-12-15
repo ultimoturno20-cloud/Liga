@@ -10,10 +10,17 @@ export function LoginForm() {
   const params = useSearchParams();
   const rawNext = params.get("next") ?? "/ligas";
   const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/ligas";
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "reset">("login");
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const go = (m: typeof mode) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    setMode(m);
+    setError(null);
+    setInfo(null);
+  };
 
   async function submit(form: FormData) {
     setBusy(true);
@@ -26,6 +33,21 @@ export function LoginForm() {
       router.replace(next);
       router.refresh();
     };
+    if (mode === "reset") {
+      const typo = emailTypo(email);
+      if (typo) {
+        setError(`¿Quisiste decir ${typo}? Revisá el email.`);
+        return setBusy(false);
+      }
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent("/perfil?clave=nueva#clave")}`,
+      });
+      if (error && (error.code === "over_email_send_rate_limit" || error.status === 429))
+        setError("Se pidieron muchos mails seguidos. Esperá unos minutos y probá de nuevo, o pedile al organizador que te cambie la contraseña.");
+      else if (error) setError("No pudimos mandar el mail. Probá de nuevo en un rato o pedile al organizador que te cambie la contraseña.");
+      else setInfo("Si ese email tiene cuenta, te llega un link para elegir una contraseña nueva. Abrilo en este mismo celular o compu, y fijate también en spam.");
+      return setBusy(false);
+    }
     if (mode === "login") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (!error) return done();
@@ -73,9 +95,11 @@ export function LoginForm() {
 
   return (
     <div className="login card">
-      <h2>{mode === "login" ? "Entrá a la liga" : "Creá tu cuenta"}</h2>
+      <h2>{mode === "login" ? "Entrá a la liga" : mode === "signup" ? "Creá tu cuenta" : "Recuperá tu contraseña"}</h2>
       <p className="note" style={{ margin: 0 }}>
-        Con tu cuenta ves tus mesas, reportás resultados y seguís tus créditos.
+        {mode === "reset"
+          ? "Poné el email de tu cuenta y te mandamos un link para elegir una contraseña nueva."
+          : "Con tu cuenta ves tus mesas, reportás resultados y seguís tus créditos."}
       </p>
       <form action={submit} className="login" style={{ margin: 0 }}>
         {mode === "signup" && (
@@ -98,6 +122,7 @@ export function LoginForm() {
           Email
           <input id="email" name="email" type="email" required autoComplete="email" />
         </label>
+        {mode !== "reset" && (
         <label>
           Contraseña
           <input
@@ -109,23 +134,26 @@ export function LoginForm() {
             autoComplete={mode === "login" ? "current-password" : "new-password"}
           />
         </label>
+        )}
         {error && <p className="err">{error}</p>}
         {info && <p className="note">{info}</p>}
         <button className="pri" disabled={busy}>
-          {mode === "login" ? "Entrar" : "Crear cuenta"}
+          {mode === "login" ? "Entrar" : mode === "signup" ? "Crear cuenta" : "Mandarme el link"}
         </button>
       </form>
+      {mode === "login" && (
+        <p className="note" style={{ margin: 0 }}>
+          <a href="#" onClick={go("reset")}>¿Olvidaste tu contraseña?</a>
+        </p>
+      )}
+      {mode === "reset" && (
+        <p className="note" style={{ margin: 0 }}>
+          ¿No te llega el mail o tu cuenta no tiene un email tuyo? Pedile al organizador en el local que te ponga una contraseña nueva.
+        </p>
+      )}
       <p className="note" style={{ margin: 0 }}>
-        {mode === "login" ? "¿No tenés cuenta? " : "¿Ya tenés cuenta? "}
-        <a
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            setMode(mode === "login" ? "signup" : "login");
-            setError(null);
-            setInfo(null);
-          }}
-        >
+        {mode === "login" ? "¿No tenés cuenta? " : mode === "signup" ? "¿Ya tenés cuenta? " : "¿Te acordaste? "}
+        <a href="#" onClick={go(mode === "login" ? "signup" : "login")}>
           {mode === "login" ? "Registrate" : "Entrá"}
         </a>
       </p>

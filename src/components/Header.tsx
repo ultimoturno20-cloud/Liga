@@ -37,7 +37,7 @@ export async function Header() {
             <span>
               {user.playerId ? <Link className="plink" href={`/jugadores/${user.playerId}`}><b>{user.name}</b></Link> : <b>{user.name}</b>}
               <br />
-              {user.isStaff ? "Organizador" : "Jugador"}
+              {user.isStaff ? "Organizador" : "Jugador"} · <Link className="plink" href="/perfil">Mi cuenta</Link>
             </span>
             <form action="/auth/signout" method="post">
               <button>Salir</button>

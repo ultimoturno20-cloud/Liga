@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/data";
 import { avatarUrl } from "@/lib/avatar";
 import { AvatarPicker } from "./AvatarPicker";
+import { PasswordForm } from "./PasswordForm";
 import { ProfileForm } from "./ProfileForm";
 import { TitlePicker } from "./TitlePicker";
 import { loadBadges } from "@/lib/playerBadges";
@@ -12,16 +13,17 @@ import { TITLES, titleUnlocked } from "@/lib/titles";
 
 export const metadata: Metadata = { title: "Editar perfil" };
 
-export default function PerfilPage() {
+export default function PerfilPage({ searchParams }: PageProps<"/perfil">) {
   return (
     <Suspense fallback={<p className="empty">Cargando perfil…</p>}>
-      <Content />
+      <Content searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Content() {
+async function Content({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
+  const recovering = (await searchParams).clave === "nueva";
   const supabase = await createClient();
   const [{ data: profile }, { data: player }] = await Promise.all([
     supabase.from("profiles").select("display_name, birth_date").eq("id", user.id).single(),
@@ -37,6 +39,12 @@ async function Content() {
     unlocked: titleUnlocked(t.id, earned),
     lock: badgeName.get(t.badge) ?? t.badge,
   }));
+  const passwordCard = (
+    <section className="card" style={{ maxWidth: 640 }} id="clave">
+      <h3>Contraseña</h3>
+      <PasswordForm recovering={recovering} />
+    </section>
+  );
   return (
     <>
       <div className="hero">
@@ -47,6 +55,7 @@ async function Content() {
           <h1>Tus datos de jugador</h1>
         </div>
       </div>
+      {recovering && passwordCard}
       <section className="card" style={{ maxWidth: 640 }}>
         <h3>Foto de perfil</h3>
         <AvatarPicker userId={user.id} name={player?.display_name ?? user.name} url={avatarUrl(player?.avatar_path)} />
@@ -57,7 +66,8 @@ async function Content() {
           <TitlePicker title={player.title ?? null} motto={player.motto ?? null} options={titles} />
         </section>
       )}
-      <section className="card" style={{ maxWidth: 640 }}>
+      <section className="card" style={{ maxWidth: 640 }} id="nombre">
+        <h3>Nombre y datos</h3>
         <ProfileForm
           initial={{
             name: player?.display_name ?? profile?.display_name ?? "",
@@ -67,6 +77,7 @@ async function Content() {
           }}
         />
       </section>
+      {!recovering && passwordCard}
     </>
   );
 }
