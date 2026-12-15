@@ -66,6 +66,9 @@ export function EventCreator({ leagueId }: { leagueId: string }) {
         </div>
       </div>
       <label style={{ maxWidth: 220 }}>Minutos por ronda<input id="round_minutes" name="round_minutes" type="number" min={10} defaultValue={50} /></label>
+      <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <input type="checkbox" name="notify" defaultChecked style={{ width: "auto" }} /> Avisar a los jugadores al celular
+      </label>
       <button className="pri">Crear fecha: {pretty(date)} a las {time}</button>
     </form>
   );
