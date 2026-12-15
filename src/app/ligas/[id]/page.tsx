@@ -4,10 +4,11 @@ import Link from "next/link";
 import { LeagueTag } from "@/components/LeagueTag";
 import { PushToggle } from "@/components/PushToggle";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentUser, getEventSnapshot, getLeague, getLeagueEvents, pickCurrentEvent } from "@/lib/data";
+import { getCurrentUser, getEventRegistration, getEventSnapshot, getLeague, getLeagueEvents, pickCurrentEvent } from "@/lib/data";
 import { fmtDate } from "@/lib/format";
 import { DeckForm } from "./DeckForm";
 import { LiveEvent } from "./LiveEvent";
+import { Registration } from "./Registration";
 import { ShareTop8 } from "./ShareTop8";
 
 export default function LeaguePage({ params }: PageProps<"/ligas/[id]">) {
@@ -45,7 +46,11 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   );
   if (!event) return <><div className="hero">{head}</div>{links}</>;
 
-  const snap = await getEventSnapshot(event.id);
+  const signupsOpen = event.status === "scheduled" || event.status === "checkin";
+  const [snap, reg] = await Promise.all([
+    getEventSnapshot(event.id),
+    signupsOpen ? getEventRegistration(event, league, user?.playerId ?? null) : Promise.resolve(null),
+  ]);
   const meIn = user?.playerId && event.status !== "finished" && snap.players.some((p) => p.id === user.playerId && !p.dropped);
   let deck: { archetype: string; list: string | null } | null = null;
   let suggestions: string[] = [];
@@ -78,6 +83,17 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         matches: snap.matches,
       }}
     />
+    {reg && (
+      <Registration
+        eventId={event.id}
+        leagueId={league.id}
+        number={event.number}
+        me={user?.playerId ?? null}
+        isStaff={!!user?.isStaff}
+        checkedIn={!!user?.playerId && snap.players.some((p) => p.id === user.playerId && p.checked_in)}
+        reg={reg}
+      />
+    )}
     {meIn && (
       <section className="card" style={{ marginTop: 20 }}>
         <h3>Tu mazo para la fecha {event.number}</h3>
