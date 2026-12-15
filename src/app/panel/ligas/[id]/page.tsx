@@ -56,6 +56,13 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
             <h3>Nueva fecha</h3>
             <EventCreator leagueId={id} defaultCapacity={events.at(-1)?.capacity ?? league.capacity} defaultFee={events.at(-1)?.entry_fee ?? 0} />
           </section>
+          <section className="card">
+            <h3>Cierre de temporada</h3>
+            <p className="note">
+              {league.closed_at ? "La temporada está cerrada y los premios ya se acreditaron." : "Calcula el top 8 de la tabla y acredita los premios a cada puesto."}
+            </p>
+            <Link href={`/panel/ligas/${id}/temporada`} className="btn">{league.closed_at ? "Ver top 8 final" : "Cerrar temporada"}</Link>
+          </section>
         </div>
         <section className="card" style={{ margin: 0 }}>
           <h3>Configuración</h3>

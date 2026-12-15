@@ -16,6 +16,7 @@ Plataforma de las ligas de Pokémon TCG de Ultimo Turno: la liga presencial de l
 - **Pantalla para TV.** `/tv/<id de la fecha>` muestra los emparejamientos en grande, ordenados por nombre, con el reloj.
 - **Perfil de jugador.** Historial, récord, % de victorias, rivales frecuentes e insignias.
 - **Títulos.** Cada jugador escribe en Editar perfil una frase libre que se ve debajo de su nombre, o se pone un título especial con color que se desbloquea con insignias (lista en `src/lib/titles.ts`).
+- **Cierre de temporada.** Panel → liga → Cerrar temporada muestra el top 8 de la tabla con el premio de cada puesto (se cargan en Configuración). Al confirmar se congela el top 8, se acreditan los créditos y la liga pasa a Terminada. Se puede cerrar una sola vez y la tabla pública muestra al campeón y el top 8 final.
 - **Catálogo de canje.** Los jugadores canjean créditos por productos en /catalogo (se descuentan al pedir y se devuelven si se rechaza o cancela). El organizador carga productos con foto, precio y stock y entrega o rechaza pedidos en Panel → Catálogo.
 - **Mazos.** Cada jugador carga su mazo por fecha; se publica al cerrar la fecha. Ranking de arquetipos por liga.
 - **Imagen del top 8.** `/compartir/<id de la fecha>/top8` arma un PNG vertical para Instagram o WhatsApp.

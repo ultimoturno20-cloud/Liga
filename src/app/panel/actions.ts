@@ -42,6 +42,7 @@ function leagueFields(f: FormData) {
     season_points: nums(f.get("season_points")),
     attendance_points: Math.min(10, Math.max(0, intOrNull(f.get("attendance_points")) ?? 1)),
     credit_prizes: nums(f.get("credit_prizes")),
+    season_prizes: nums(f.get("season_prizes")).map((n) => Math.max(0, n)),
     capacity: intOrNull(f.get("capacity")),
     payment_alias: str(f.get("payment_alias")).slice(0, 60) || null,
   };

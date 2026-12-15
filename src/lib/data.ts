@@ -4,7 +4,7 @@ import { createClient } from "./supabase/server";
 import { isConfigured } from "./supabase/env";
 import { avatarUrl } from "./avatar";
 import type { CurrentUser, EventRow, League, Match, Player, Round } from "./types";
-import { standings, type MatchLike } from "./swiss";
+import { seasonTable, standings, type MatchLike } from "./swiss";
 import type { PlayedMatch } from "./stats";
 import type { MyRegistration, Signup } from "./registration";
 
@@ -135,6 +135,50 @@ export async function getEventsMatches(eventIds: string[]): Promise<PlayedMatch[
   const supabase = await createClient();
   const { data } = await supabase.from("matches").select(MATCH_COLS).in("event_id", eventIds);
   return toPlayed((data ?? []) as unknown as MatchRow[]);
+}
+
+/** Tabla de temporada de una liga, calculada desde los puestos de las fechas terminadas. */
+export async function getSeasonTable(league: League, events: EventRow[]) {
+  const finished = events.filter((e) => e.status === "finished");
+  const supabase = await createClient();
+  const { data } = finished.length
+    ? await supabase
+        .from("event_players")
+        .select("event_id, player_id, final_rank, players(display_name, title, motto)")
+        .in("event_id", finished.map((e) => e.id))
+        .not("final_rank", "is", null)
+    : { data: [] };
+  type Row = { event_id: string; player_id: string; final_rank: number; players: { display_name: string; title: string | null; motto: string | null } };
+  const rows = (data ?? []) as unknown as Row[];
+  const table = seasonTable(
+    rows.map((r) => ({ playerId: r.player_id, name: r.players.display_name, eventId: r.event_id, rank: r.final_rank })),
+    league.season_points,
+    league.attendance_points ?? 0,
+    finished.map((e) => e.id),
+  );
+  return { table, rows, finished };
+}
+
+export interface SeasonStanding {
+  player_id: string;
+  rank: number;
+  points: number;
+  events: number;
+  wins: number;
+  prize: number;
+  name: string;
+}
+
+/** Top final congelado al cerrar la temporada (vacío si todavía no se cerró). */
+export async function getSeasonStandings(leagueId: string): Promise<SeasonStanding[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("season_standings")
+    .select("player_id, rank, points, events, wins, prize, players(display_name)")
+    .eq("league_id", leagueId)
+    .order("rank");
+  type Row = Omit<SeasonStanding, "name"> & { players: { display_name: string } | null };
+  return ((data ?? []) as unknown as Row[]).map(({ players, ...r }) => ({ ...r, name: players?.display_name ?? "Jugador" }));
 }
 
 /** Inscripción online de una fecha: anotados (públicos), cupo, precio y la inscripción del jugador. */
