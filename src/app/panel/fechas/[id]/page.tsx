@@ -4,9 +4,11 @@ import { Suspense } from "react";
 import { LeagueTag } from "@/components/LeagueTag";
 import { createClient } from "@/lib/supabase/server";
 import { getEventSnapshot, requireStaff } from "@/lib/data";
+import { defaultTag, flyerDate } from "@/lib/flyer";
 import { fmtDate } from "@/lib/format";
 import type { EventRow, League } from "@/lib/types";
 import { EventControl } from "./EventControl";
+import { FlyerMaker } from "./FlyerMaker";
 
 export default function EventPanelPage({ params }: PageProps<"/panel/fechas/[id]">) {
   return (
@@ -44,6 +46,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         </div>
         <div className="row">
           <Link className="btn" href={`/tv/${id}`} target="_blank">Pantalla para TV</Link>
+          {event.status !== "finished" && <a className="btn" href="#flyer">Flyer para Instagram</a>}
           {event.status === "finished" && <a className="btn pri" href={`/compartir/${id}/top8`} target="_blank">Imagen del top 8</a>}
         </div>
       </div>
@@ -67,6 +70,12 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           </div>
         ) : <p className="empty">Nadie cargó su mazo todavía.</p>}
       </section>
+      {event.status !== "finished" && (
+        <section className="card" id="flyer" style={{ marginTop: 20 }}>
+          <h3>Flyer para Instagram</h3>
+          <FlyerMaker eventId={id} defaultTag={defaultTag(flyerDate(event.starts_at).weekday)} />
+        </section>
+      )}
     </>
   );
 }
