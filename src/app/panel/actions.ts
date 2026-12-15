@@ -406,3 +406,13 @@ export async function checkInRegistered(eventId: string, playerId?: string) {
   revalidatePath(`/panel/fechas/${eventId}`);
   return { ok: true as const, count: rows.length };
 }
+
+/** Une la cuenta de un jugador con un jugador sin cuenta (importado de TOM) y lleva a la ficha que queda. */
+export async function linkPlayer(accountPlayerId: string, unlinkedId: string) {
+  const { supabase } = await staff();
+  const { data, error } = await supabase.rpc("staff_link_player", { p_account_player: accountPlayerId, p_unlinked: unlinkedId });
+  if (error) return { error: error.message };
+  revalidatePath("/panel", "layout");
+  revalidatePath("/creditos");
+  redirect(`/panel/usuarios/${data as string}`);
+}

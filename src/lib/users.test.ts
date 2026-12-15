@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { samePid } from "./signup";
 import { filterUsers, userTotals, type StaffUser } from "./users";
 
 const u = (o: Partial<StaffUser>): StaffUser => ({
@@ -33,5 +34,14 @@ describe("filterUsers", () => {
 describe("userTotals", () => {
   it("cuenta cuentas, jugadores sin cuenta y créditos", () => {
     expect(userTotals(users)).toEqual({ accounts: 2, noAccount: 1, credits: 3500, withBalance: 2 });
+  });
+});
+
+describe("samePid", () => {
+  it("compara solo números y sin ceros a la izquierda", () => {
+    expect(samePid("0609 3033", "6093033")).toBe(true);
+    expect(samePid("6093033", "6093034")).toBe(false);
+    expect(samePid("", "")).toBe(false);
+    expect(samePid(null, "0")).toBe(false);
   });
 });
