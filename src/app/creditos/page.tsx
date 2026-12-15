@@ -36,7 +36,7 @@ async function Content() {
               <tbody>{rows.map((r) => <tr key={r.player_id}><td>{name.get(r.player_id)}</td><td className="n"><b>{money(r.balance)}</b></td></tr>)}</tbody>
             </table>
           ) : <p className="empty">Todavía no hay movimientos.</p>}
-          <p className="note">Para sumar o descontar, usá el <Link href="/panel">Panel</Link>.</p>
+          <p className="note">Para ver el detalle de cada jugador o sumar y descontar, entrá a <Link href="/panel/usuarios">Panel → Usuarios</Link>.</p>
         </section>
       </>
     );

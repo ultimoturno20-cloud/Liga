@@ -265,7 +265,7 @@ export async function adjustCredits(f: FormData) {
     created_by: user.id,
   });
   if (error) throw new Error(error.message);
-  revalidatePath("/panel");
+  revalidatePath("/panel", "layout");
   revalidatePath("/creditos");
 }
 
