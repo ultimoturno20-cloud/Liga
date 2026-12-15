@@ -21,6 +21,7 @@ export interface League {
   season_prizes: number[];
   closed_at: string | null;
   capacity: number | null;
+  payment_alias?: string | null;
 }
 
 export interface EventRow {
@@ -32,6 +33,9 @@ export interface EventRow {
   total_rounds: number | null;
   round_minutes: number;
   checkin_code?: string;
+  capacity?: number | null;
+  entry_fee?: number;
+  registration_open?: boolean;
 }
 
 export interface Player {

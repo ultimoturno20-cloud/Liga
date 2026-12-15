@@ -6,6 +6,7 @@ import { avatarUrl } from "./avatar";
 import type { CurrentUser, EventRow, League, Match, Player, Round } from "./types";
 import { seasonTable, standings, type MatchLike } from "./swiss";
 import type { PlayedMatch } from "./stats";
+import type { MyRegistration, Signup } from "./registration";
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!isConfigured) return null;
@@ -57,7 +58,7 @@ export async function getLeagueEvents(leagueId: string): Promise<EventRow[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("events")
-    .select("id, league_id, number, starts_at, status, total_rounds, round_minutes")
+    .select("id, league_id, number, starts_at, status, total_rounds, round_minutes, capacity, entry_fee, registration_open")
     .eq("league_id", leagueId)
     .order("number");
   return (data ?? []) as EventRow[];
@@ -178,4 +179,25 @@ export async function getSeasonStandings(leagueId: string): Promise<SeasonStandi
     .order("rank");
   type Row = Omit<SeasonStanding, "name"> & { players: { display_name: string } | null };
   return ((data ?? []) as unknown as Row[]).map(({ players, ...r }) => ({ ...r, name: players?.display_name ?? "Jugador" }));
+}
+
+/** Inscripción online de una fecha: anotados (públicos), cupo, precio y la inscripción del jugador. */
+export async function getEventRegistration(event: EventRow, league: League, playerId: string | null) {
+  const supabase = await createClient();
+  const [{ data: signups }, { data: mine }, { data: credit }] = await Promise.all([
+    supabase.rpc("event_signups", { p_event: event.id }),
+    playerId
+      ? supabase.from("event_registrations").select("status, payment, paid, paid_amount, transfer_ref").eq("event_id", event.id).eq("player_id", playerId).maybeSingle()
+      : Promise.resolve({ data: null }),
+    playerId ? supabase.from("credit_balances").select("balance").eq("player_id", playerId).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  return {
+    signups: (signups ?? []) as Signup[],
+    mine: (mine as MyRegistration | null) ?? null,
+    capacity: event.capacity ?? league.capacity ?? null,
+    fee: event.entry_fee ?? 0,
+    open: event.registration_open ?? true,
+    alias: league.payment_alias ?? null,
+    balance: (credit as { balance: number } | null)?.balance ?? 0,
+  };
 }

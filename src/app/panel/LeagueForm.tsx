@@ -44,6 +44,10 @@ export function LeagueForm({ league, action, submit }: { league?: League; action
       </label>
       <label>Cupo<input id="capacity" name="capacity" type="number" min={2} defaultValue={l?.capacity ?? ""} /></label>
       <label>
+        Alias para pagar la inscripción
+        <input id="payment_alias" name="payment_alias" placeholder="ultimoturno.mp" maxLength={60} defaultValue={l?.payment_alias ?? ""} />
+      </label>
+      <label>
         Puntos de temporada por puesto
         <input id="season_points" name="season_points" defaultValue={(l?.season_points ?? [25, 18, 15, 12, 10, 8, 6, 4]).join(", ")} />
       </label>

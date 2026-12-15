@@ -11,6 +11,7 @@ Plataforma de las ligas de Pokémon TCG de Ultimo Turno: la liga presencial de l
 - **Tablas.** Tabla de la fecha con desempates oficiales (OMW% y OOMW%) y tabla de temporada con puntos por puesto, estilo F1 (configurable).
 - **Créditos de tienda.** Movimientos por jugador. Al cerrar una fecha se asignan los premios por puesto, y el organizador puede sumar o descontar a mano.
 - **Panel del organizador.** Ligas, fechas, check-in, generar rondas, confirmar o corregir resultados, cerrar la fecha.
+- **Inscripción online a las fechas.** Los jugadores se anotan desde la página de la liga, con cupo por fecha (si se llena, lista de espera que avanza sola cuando alguien se baja o se agranda el cupo). Si la fecha tiene entrada, pueden pagarla antes con créditos de tienda (se devuelven si se bajan) o por transferencia al alias de la liga (el organizador la confirma). En Panel → fecha se ven inscriptos, pagos y se los pasa al check-in.
 - **Check-in con QR.** Cada fecha tiene un código QR para que los jugadores se anoten al llegar.
 - **Pantalla para TV.** `/tv/<id de la fecha>` muestra los emparejamientos en grande, ordenados por nombre, con el reloj.
 - **Perfil de jugador.** Historial, récord, % de victorias, rivales frecuentes e insignias.
@@ -91,4 +92,4 @@ supabase/migrations     Esquema, RLS y funciones (report_result, confirm_result,
 
 - Top cut en eliminación directa.
 - Catálogo de canje de créditos.
-- Inscripción paga con Mercado Pago.
+- Pago de la inscripción con Mercado Pago (checkout y confirmación automática).

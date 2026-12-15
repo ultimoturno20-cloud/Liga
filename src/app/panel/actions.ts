@@ -7,6 +7,7 @@ import { pairNextRound, suggestedRounds, type Result } from "@/lib/swiss";
 import type { TomTournament } from "@/lib/tom";
 import { notifyRound, syncTomEvent } from "@/lib/tomImport";
 import { hashStoreToken, newStoreToken } from "@/lib/storeToken";
+import { parseCapacity, parseFee } from "@/lib/registration";
 
 async function staff() {
   const user = await getCurrentUser();
@@ -41,6 +42,7 @@ function leagueFields(f: FormData) {
     credit_prizes: nums(f.get("credit_prizes")),
     season_prizes: nums(f.get("season_prizes")).map((n) => Math.max(0, n)),
     capacity: intOrNull(f.get("capacity")),
+    payment_alias: str(f.get("payment_alias")).slice(0, 60) || null,
   };
 }
 
@@ -67,11 +69,17 @@ export async function createEvent(leagueId: string, f: FormData) {
     .order("number", { ascending: false })
     .limit(1)
     .maybeSingle();
+  const capacity = parseCapacity(str(f.get("capacity")));
+  const fee = parseFee(str(f.get("entry_fee")));
+  if (capacity !== null && typeof capacity === "object") throw new Error(capacity.error);
+  if (typeof fee === "object") throw new Error(fee.error);
   const { error } = await supabase.from("events").insert({
     league_id: leagueId,
     number: (last?.number ?? 0) + 1,
     starts_at: arTime(f.get("starts_at")),
     round_minutes: Number(f.get("round_minutes")) || 50,
+    capacity,
+    entry_fee: fee,
   });
   if (error) throw new Error(error.message);
   revalidatePath(`/panel/ligas/${leagueId}`);
@@ -308,4 +316,62 @@ export async function resolveRedemption(id: string, status: "delivered" | "rejec
   revalidatePath("/catalogo");
   revalidatePath("/creditos");
   return { ok: true as const };
+}
+
+/** Cupo, precio y si la inscripción online está abierta. Si se agranda el cupo, entra la lista de espera. */
+export async function saveRegistrationSettings(eventId: string, input: { capacity: string; fee: string; open: boolean }) {
+  const { supabase } = await staff();
+  const capacity = parseCapacity(input.capacity);
+  if (capacity !== null && typeof capacity === "object") return { error: capacity.error };
+  const fee = parseFee(input.fee);
+  if (typeof fee === "object") return { error: fee.error };
+  const { data: ev, error } = await supabase
+    .from("events")
+    .update({ capacity, entry_fee: fee, registration_open: input.open })
+    .eq("id", eventId)
+    .select("league_id")
+    .single();
+  if (error) return { error: error.message };
+  revalidatePath(`/panel/fechas/${eventId}`);
+  revalidatePath(`/ligas/${ev.league_id}`);
+  return { ok: true as const };
+}
+
+/** Marca una inscripción como paga (transferencia confirmada o efectivo) o la desmarca. */
+export async function setRegistrationPaid(eventId: string, playerId: string, paid: boolean, fee: number) {
+  const { supabase } = await staff();
+  const { data: r } = await supabase.from("event_registrations").select("payment, paid").eq("event_id", eventId).eq("player_id", playerId).maybeSingle();
+  if (!r) return { error: "Esa inscripción ya no existe." };
+  if (r.payment === "credits" && r.paid) return { error: "Se pagó con créditos: para devolverlos, dalo de baja." };
+  const { error } = await supabase
+    .from("event_registrations")
+    .update({ paid, paid_amount: paid ? fee : 0, updated_at: new Date().toISOString() })
+    .eq("event_id", eventId)
+    .eq("player_id", playerId);
+  if (error) return { error: error.message };
+  revalidatePath(`/panel/fechas/${eventId}`);
+  return { ok: true as const };
+}
+
+/** Da de baja una inscripción (devuelve créditos si pagó con créditos y sube al primero en espera). */
+export async function cancelRegistration(eventId: string, playerId: string) {
+  const { supabase } = await staff();
+  const { error } = await supabase.rpc("cancel_registration", { p_event: eventId, p_player: playerId });
+  if (error) return { error: error.message };
+  revalidatePath(`/panel/fechas/${eventId}`);
+  return { ok: true as const };
+}
+
+/** Pasa inscriptos al check-in de la fecha: uno (si llegó) o todos los anotados. */
+export async function checkInRegistered(eventId: string, playerId?: string) {
+  const { supabase } = await staff();
+  let q = supabase.from("event_registrations").select("player_id").eq("event_id", eventId).eq("status", "registered");
+  if (playerId) q = q.eq("player_id", playerId);
+  const { data } = await q;
+  const rows = (data ?? []).map((r) => ({ event_id: eventId, player_id: r.player_id as string, checked_in: true }));
+  if (!rows.length) return { error: "No hay inscriptos para pasar." };
+  const { error } = await supabase.from("event_players").upsert(rows, { onConflict: "event_id,player_id" });
+  if (error) return { error: error.message };
+  revalidatePath(`/panel/fechas/${eventId}`);
+  return { ok: true as const, count: rows.length };
 }
