@@ -54,7 +54,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           </section>
           <section className="card">
             <h3>Nueva fecha</h3>
-            <EventCreator leagueId={id} />
+            <EventCreator leagueId={id} defaultCapacity={events.at(-1)?.capacity ?? league.capacity} defaultFee={events.at(-1)?.entry_fee ?? 0} />
           </section>
         </div>
         <section className="card" style={{ margin: 0 }}>

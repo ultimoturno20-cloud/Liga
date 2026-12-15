@@ -22,7 +22,7 @@ const pretty = (d: string) => `${DAYS[weekday(d)]} ${Number(d.slice(8))}/${Numbe
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const QUICK_TIMES = ["17:00", "18:00", "18:30", "19:00", "19:30", "20:00", "21:00"];
 
-export function EventCreator({ leagueId }: { leagueId: string }) {
+export function EventCreator({ leagueId, defaultCapacity, defaultFee }: { leagueId: string; defaultCapacity: number | null; defaultFee: number }) {
   const [today] = useState(arToday);
   const days = Array.from({ length: 21 }, (_, i) => addDays(today, i));
   const [date, setDate] = useState(today);
@@ -65,7 +65,11 @@ export function EventCreator({ leagueId }: { leagueId: string }) {
           </select>
         </div>
       </div>
-      <label style={{ maxWidth: 220 }}>Minutos por ronda<input id="round_minutes" name="round_minutes" type="number" min={10} defaultValue={50} /></label>
+      <div className="form">
+        <label>Minutos por ronda<input id="round_minutes" name="round_minutes" type="number" min={10} defaultValue={50} /></label>
+        <label>Cupo (vacío = sin límite)<input id="capacity" name="capacity" type="number" min={2} max={512} defaultValue={defaultCapacity ?? ""} /></label>
+        <label>Entrada en $ (0 = gratis)<input id="entry_fee" name="entry_fee" type="number" min={0} step={100} defaultValue={defaultFee} /></label>
+      </div>
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <input type="checkbox" name="notify" defaultChecked style={{ width: "auto" }} /> Avisar a los jugadores al celular
       </label>
