@@ -53,3 +53,10 @@ export function userTotals(users: StaffUser[]) {
     withBalance: users.filter((u) => u.balance > 0).length,
   };
 }
+
+/** Valida el nombre para mostrar: sin espacios de más y entre 2 y 40 letras. */
+export function cleanName(raw: string): { name: string } | { error: string } {
+  const name = raw.replace(/\s+/g, " ").trim();
+  if (name.length < 2 || name.length > 40) return { error: "El nombre tiene que tener entre 2 y 40 letras." };
+  return { name };
+}

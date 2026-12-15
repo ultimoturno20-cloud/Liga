@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { RenamePlayer, SetPassword } from "./AccountAdmin";
 import { requireStaff } from "@/lib/data";
 import { fmtDate, fmtDateShort, money } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -21,7 +22,7 @@ export default function PanelUsuarioPage({ params }: PageProps<"/panel/usuarios/
 type Tx = { id: string; amount: number; reason: string; created_at: string; leagues: { name: string } | null; profiles: { display_name: string } | null };
 
 async function Content({ params }: { params: Promise<{ id: string }> }) {
-  await requireStaff();
+  const me = await requireStaff();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await createClient();
@@ -103,6 +104,18 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
               </div>
             </form>
           </section>
+          <section className="card">
+            <h3>Cambiar nombre</h3>
+            <p className="note">Es el nombre que sale en las tablas, las mesas y su perfil.</p>
+            <RenamePlayer key={u.display_name} playerId={id} name={u.display_name} />
+          </section>
+          {u.profile_id && me.role === "admin" && (u.role !== "admin" || u.profile_id === me.id) && (
+            <section className="card">
+              <h3>Cambiar contraseña</h3>
+              <p className="note">Para quien no se acuerda la contraseña y no le llega el mail de recuperación (por ejemplo, porque escribió mal su email). Le ponés una nueva y se la pasás.</p>
+              <SetPassword profileId={u.profile_id} email={u.email} />
+            </section>
+          )}
         </div>
       </div>
     </>
