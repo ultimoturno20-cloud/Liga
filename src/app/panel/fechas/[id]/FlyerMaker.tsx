@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { money } from "@/lib/format";
 import { FLYER_DEFAULTS, flyerMaxLength, flyerQuery, type FlyerOptions } from "@/lib/flyer";
 
 // Arma el flyer de Instagram de la fecha. Los datos se recuerdan en el navegador para la próxima fecha.
@@ -15,17 +16,19 @@ const FIELDS: { k: Exclude<keyof FlyerOptions, "proxies">; label: string; hint?:
   { k: "premio2", label: "Premio extra" },
 ];
 
-export function FlyerMaker({ eventId, defaultTag }: { eventId: string; defaultTag: string }) {
-  const [o, setO] = useState<FlyerOptions>(FLYER_DEFAULTS);
+export function FlyerMaker({ eventId, defaultTag, fee }: { eventId: string; defaultTag: string; fee: number }) {
+  // Si la fecha tiene costo de inscripción cargado, el flyer arranca con ese.
+  const feeText = fee > 0 ? money(fee) : null;
+  const [o, setO] = useState<FlyerOptions>({ ...FLYER_DEFAULTS, ...(feeText ? { costo: feeText } : {}) });
   const [shown, setShown] = useState<string | null>(null);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(KEY);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- se lee una sola vez al montar
-      if (saved) setO({ ...FLYER_DEFAULTS, ...JSON.parse(saved), etiqueta: "" });
+      if (saved) setO({ ...FLYER_DEFAULTS, ...JSON.parse(saved), etiqueta: "", ...(feeText ? { costo: feeText } : {}) });
     } catch {}
-  }, []);
+  }, [feeText]);
 
   const base = `/panel/fechas/${eventId}/flyer`;
   const set = <K extends keyof FlyerOptions>(k: K, v: FlyerOptions[K]) => setO((p) => ({ ...p, [k]: v }));
@@ -54,7 +57,7 @@ export function FlyerMaker({ eventId, defaultTag }: { eventId: string; defaultTa
           <button type="button" className="btn pri" onClick={generate}>{shown ? "Actualizar flyer" : "Generar flyer"}</button>
           {shown && <a className="btn" href={`${base}?${shown}&descargar=1`} download>Descargar PNG</a>}
         </div>
-        <p className="note">La fecha y la hora del check-in salen de la fecha. Formato historia de Instagram (1080×1920).</p>
+        <p className="note">La fecha, la hora del check-in y el costo de inscripción (si lo cargaste) salen de la fecha. Formato historia de Instagram (1080×1920).</p>
       </div>
       <div>
         {shown ? (

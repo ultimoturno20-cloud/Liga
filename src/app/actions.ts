@@ -136,3 +136,46 @@ export async function setMotto(text: string) {
   revalidatePath("/", "layout");
   return { ok: true, motto: r.motto };
 }
+
+/** Inscripción online a una fecha. Devuelve si quedó adentro o en lista de espera. */
+export async function registerForEvent(eventId: string, leagueId: string) {
+  const user = await getCurrentUser();
+  if (!user?.playerId) return { error: "Entrá con tu cuenta para anotarte." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("register_for_event", { p_event: eventId });
+  if (error) return { error: error.message };
+  revalidatePath(`/ligas/${leagueId}`);
+  return { ok: true as const, status: data as "registered" | "waitlist" };
+}
+
+export async function payRegistrationWithCredits(eventId: string, leagueId: string) {
+  const user = await getCurrentUser();
+  if (!user?.playerId) return { error: "Tenés que iniciar sesión" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("pay_registration_credits", { p_event: eventId });
+  if (error) return { error: error.message };
+  revalidatePath(`/ligas/${leagueId}`);
+  revalidatePath("/creditos");
+  return { ok: true as const };
+}
+
+export async function notifyRegistrationTransfer(eventId: string, leagueId: string, ref: string) {
+  const user = await getCurrentUser();
+  if (!user?.playerId) return { error: "Tenés que iniciar sesión" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("notify_registration_transfer", { p_event: eventId, p_ref: ref.slice(0, 80) });
+  if (error) return { error: error.message };
+  revalidatePath(`/ligas/${leagueId}`);
+  return { ok: true as const };
+}
+
+export async function cancelMyRegistration(eventId: string, leagueId: string) {
+  const user = await getCurrentUser();
+  if (!user?.playerId) return { error: "Tenés que iniciar sesión" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_registration", { p_event: eventId });
+  if (error) return { error: error.message };
+  revalidatePath(`/ligas/${leagueId}`);
+  revalidatePath("/creditos");
+  return { ok: true as const };
+}

@@ -9,6 +9,7 @@ import { fmtDate } from "@/lib/format";
 import type { EventRow, League } from "@/lib/types";
 import { EventControl } from "./EventControl";
 import { FlyerMaker } from "./FlyerMaker";
+import { RegistrationAdmin, type AdminRegistration } from "./RegistrationAdmin";
 
 export default function EventPanelPage({ params }: PageProps<"/panel/fechas/[id]">) {
   return (
@@ -25,11 +26,18 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const { data } = await supabase.from("events").select("*, leagues(*)").eq("id", id).maybeSingle();
   if (!data) notFound();
   const event = data as EventRow & { checkin_code: string; leagues: League };
-  const [snap, { data: all }, { data: decks }] = await Promise.all([
+  const [snap, { data: all }, { data: decks }, { data: regRows }] = await Promise.all([
     getEventSnapshot(id),
     supabase.from("players").select("id, display_name").order("display_name"),
     supabase.from("decklists").select("player_id, archetype").eq("event_id", id),
+    supabase
+      .from("event_registrations")
+      .select("player_id, status, payment, paid, paid_amount, transfer_ref, created_at, players(display_name)")
+      .eq("event_id", id)
+      .order("created_at"),
   ]);
+  const regs: AdminRegistration[] = ((regRows ?? []) as unknown as (Omit<AdminRegistration, "display_name"> & { players: { display_name: string } })[])
+    .map(({ players, ...r }) => ({ ...r, display_name: players.display_name }));
   const deckOf = new Map((decks ?? []).map((d) => [d.player_id, d.archetype as string]));
   const deckCount = new Map<string, number>();
   for (const a of deckOf.values()) deckCount.set(a, (deckCount.get(a) ?? 0) + 1);
@@ -59,6 +67,18 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           matches: snap.matches,
         }}
       />
+      {(event.status !== "finished" || regs.length > 0) && (
+        <RegistrationAdmin
+          eventId={id}
+          status={event.status}
+          capacity={event.capacity ?? null}
+          leagueCapacity={event.leagues.capacity}
+          fee={event.entry_fee ?? 0}
+          open={event.registration_open ?? true}
+          regs={regs}
+          checkedIn={snap.players.filter((p) => p.checked_in).map((p) => p.id)}
+        />
+      )}
       <section className="card" style={{ marginTop: 20 }}>
         <h3>Mazos cargados ({deckOf.size} de {snap.players.length})</h3>
         <p className="note">Los jugadores cargan su mazo desde la página de la liga. Se publican cuando cerrás la fecha.</p>
@@ -73,7 +93,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
       {event.status !== "finished" && (
         <section className="card" id="flyer" style={{ marginTop: 20 }}>
           <h3>Flyer para Instagram</h3>
-          <FlyerMaker eventId={id} defaultTag={defaultTag(flyerDate(event.starts_at).weekday)} />
+          <FlyerMaker eventId={id} defaultTag={defaultTag(flyerDate(event.starts_at).weekday)} fee={event.entry_fee ?? 0} />
         </section>
       )}
     </>
