@@ -18,6 +18,8 @@ export interface League {
   season_points: number[];
   attendance_points: number;
   credit_prizes: number[];
+  season_prizes: number[];
+  closed_at: string | null;
   capacity: number | null;
 }
 

@@ -55,6 +55,10 @@ export function LeagueForm({ league, action, submit }: { league?: League; action
         Créditos por puesto ($)
         <input id="credit_prizes" name="credit_prizes" placeholder="3000, 2000, 1500" defaultValue={(l?.credit_prizes ?? []).join(", ")} />
       </label>
+      <label>
+        Premios del top 8 de la temporada ($)
+        <input id="season_prizes" name="season_prizes" placeholder="20000, 12000, 8000, 5000, 3000, 3000, 2000, 2000" defaultValue={(l?.season_prizes ?? []).join(", ")} />
+      </label>
       <button className="pri">{submit}</button>
     </form>
   );

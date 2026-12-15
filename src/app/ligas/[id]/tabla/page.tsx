@@ -2,9 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { LeagueTag } from "@/components/LeagueTag";
 import { PlayerLink } from "@/components/PlayerLink";
-import { createClient } from "@/lib/supabase/server";
-import { eventStandings, getCurrentUser, getEventSnapshot, getLeague, getLeagueEvents } from "@/lib/data";
-import { seasonTable } from "@/lib/swiss";
+import { eventStandings, getCurrentUser, getEventSnapshot, getLeague, getLeagueEvents, getSeasonStandings, getSeasonTable } from "@/lib/data";
 import { PlayerTitle } from "@/components/PlayerTitle";
 
 export default function TablaPage({ params }: PageProps<"/ligas/[id]/tabla">) {
@@ -20,24 +18,8 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const league = await getLeague(id);
   if (!league) notFound();
   const [events, user] = await Promise.all([getLeagueEvents(id), getCurrentUser()]);
-  const finished = events.filter((e) => e.status === "finished");
   const running = events.find((e) => e.status === "running");
-  const supabase = await createClient();
-  const { data: ranks } = finished.length
-    ? await supabase
-        .from("event_players")
-        .select("event_id, player_id, final_rank, players(display_name, title, motto)")
-        .in("event_id", finished.map((e) => e.id))
-        .not("final_rank", "is", null)
-    : { data: [] };
-  type Row = { event_id: string; player_id: string; final_rank: number; players: { display_name: string; title: string | null; motto: string | null } };
-  const rows = (ranks ?? []) as unknown as Row[];
-  const season = seasonTable(
-    rows.map((r) => ({ playerId: r.player_id, name: r.players.display_name, eventId: r.event_id, rank: r.final_rank })),
-    league.season_points,
-    league.attendance_points ?? 0,
-    finished.map((e) => e.id),
-  );
+  const [{ table: season, rows, finished }, closing] = await Promise.all([getSeasonTable(league, events), getSeasonStandings(id)]);
   const max = season[0]?.points || 1;
   const titleOf = new Map(rows.map((r) => [r.player_id, r.players]));
   const rankIn = (pid: string, eid: string) => rows.find((r) => r.player_id === pid && r.event_id === eid)?.final_rank;
@@ -52,9 +34,34 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           <h1 style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
             {league.name} <LeagueTag kind={league.kind} />
           </h1>
-          {season[0] && <h2 style={{ marginTop: 6 }}>{season[0].name} lidera con {season[0].points} puntos</h2>}
+          {closing[0] ? (
+            <h2 style={{ marginTop: 6 }}>🏆 {closing[0].name}, campeón de la temporada con {closing[0].points} puntos</h2>
+          ) : (
+            season[0] && <h2 style={{ marginTop: 6 }}>{season[0].name} lidera con {season[0].points} puntos</h2>
+          )}
         </div>
       </div>
+      {closing.length > 0 && (
+        <section className="card">
+          <h3>Top {closing.length} final de la temporada</h3>
+          <div className="scroll">
+            <table>
+              <thead><tr><th>#</th><th>Jugador</th><th className="n">Fechas</th><th className="n">Puntos</th><th className="n">Premio</th></tr></thead>
+              <tbody>
+                {closing.map((p) => (
+                  <tr key={p.player_id} className={p.player_id === me ? "mine" : ""}>
+                    <td><span className="pos">{p.rank}</span></td>
+                    <td><PlayerLink id={p.player_id} name={p.name} /></td>
+                    <td className="n">{p.events}</td>
+                    <td className="n"><b>{p.points}</b></td>
+                    <td className="n">{p.prize ? `$${p.prize.toLocaleString("es-AR")}` : "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <div className="grid">
         <section className="card" style={{ margin: 0 }}>
           <h3>Tabla de la temporada</h3>
