@@ -2,7 +2,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { productImageUrl, type Product } from "@/lib/catalog";
+import { KIND_LABEL, productImageUrl, type Product, type ProductKind } from "@/lib/catalog";
 import { saveProduct } from "../actions";
 
 /** Achica la foto a 800 px de lado como máximo y la pasa a webp (o jpeg). */
@@ -22,8 +22,9 @@ async function shrink(file: File): Promise<Blob> {
   return jpg;
 }
 
-export function ProductForm({ product, categories, onDone }: { product?: Product; categories: string[]; onDone?: () => void }) {
+export function ProductForm({ product, categories, onDone }: { product?: Product; categories: Record<ProductKind, string[]>; onDone?: () => void }) {
   const router = useRouter();
+  const [kind, setKind] = useState<ProductKind>(product?.kind ?? "sealed");
   const [image, setImage] = useState(product?.image_path ?? null);
   const [preview, setPreview] = useState(productImageUrl(product?.image_path));
   const [msg, setMsg] = useState<{ ok?: boolean; text: string } | null>(null);
@@ -63,6 +64,7 @@ export function ProductForm({ product, categories, onDone }: { product?: Product
             id: product?.id,
             name: String(f.get("name") ?? ""),
             description: String(f.get("description") ?? ""),
+            kind,
             category: String(f.get("category") ?? ""),
             price: Number(f.get("price")),
             stock: stock === "" ? null : Number(stock),
@@ -76,6 +78,7 @@ export function ProductForm({ product, categories, onDone }: { product?: Product
             form.current?.reset();
             setImage(null);
             setPreview(null);
+            setKind("sealed");
           }
           router.refresh();
           onDone?.();
@@ -89,9 +92,15 @@ export function ProductForm({ product, categories, onDone }: { product?: Product
       <div className="pfields">
         <label>Nombre<input id={`${pfx}-name`} name="name" required minLength={2} maxLength={80} defaultValue={product?.name} /></label>
         <label>
+          Tipo
+          <select id={`${pfx}-kind`} name="kind" value={kind} onChange={(e) => setKind(e.target.value as ProductKind)}>
+            {(Object.keys(KIND_LABEL) as ProductKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+          </select>
+        </label>
+        <label>
           Categoría
-          <input id={`${pfx}-category`} name="category" list="product-categories" maxLength={40} defaultValue={product?.category ?? "Sellado"} />
-          <datalist id="product-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+          <input id={`${pfx}-category`} name="category" list={`${pfx}-categories`} maxLength={40} defaultValue={product?.category ?? ""} placeholder={categories[kind][0]} />
+          <datalist id={`${pfx}-categories`}>{categories[kind].map((c) => <option key={c} value={c} />)}</datalist>
         </label>
         <label>Precio en créditos ($)<input id={`${pfx}-price`} name="price" type="number" min={1} step={1} required defaultValue={product?.price} /></label>
         <label>Stock (vacío = sin límite)<input id={`${pfx}-stock`} name="stock" type="number" min={0} step={1} defaultValue={product?.stock ?? ""} /></label>

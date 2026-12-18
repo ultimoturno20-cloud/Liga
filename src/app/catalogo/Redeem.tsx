@@ -1,13 +1,14 @@
 "use client";
 import { useState, useTransition } from "react";
 import { money } from "@/lib/format";
-import { cancelRedemption, redeem } from "./actions";
+import { cancelRedemption, redeem, redeemStock } from "./actions";
 
-export function RedeemButton({ id, name, price, canAfford, soldOut, loggedIn }: { id: string; name: string; price: number; canAfford: boolean; soldOut: boolean; loggedIn: boolean }) {
+/** store: es una carta del stock de la tienda (Admin 2.0), no un producto cargado en la liga. */
+export function RedeemButton({ id, name, price, canAfford, soldOut, loggedIn, store = false }: { id: string; name: string; price: number; canAfford: boolean; soldOut: boolean; loggedIn: boolean; store?: boolean }) {
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState<{ ok?: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
-  if (!loggedIn) return <a className="btn" href="/login?next=/catalogo">Entrá para canjear</a>;
+  if (!loggedIn) return <a className="btn" href={store ? "/login?next=/catalogo%3Ftipo%3Dsingles" : "/login?next=/catalogo"}>Entrá para canjear</a>;
   if (soldOut) return <button disabled>Sin stock</button>;
   if (msg?.ok) return <p className="okmsg" style={{ margin: 0 }}>{msg.text}</p>;
   if (!canAfford) return <button disabled title="No te alcanzan los créditos">Te faltan créditos</button>;
@@ -22,7 +23,7 @@ export function RedeemButton({ id, name, price, canAfford, soldOut, loggedIn }: 
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  const r = await redeem(id);
+                  const r = await (store ? redeemStock(id) : redeem(id));
                   setMsg(r.error ? { text: r.error } : { ok: true, text: "¡Listo! Retiralo en el local." });
                   setConfirm(false);
                 })
