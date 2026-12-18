@@ -5,10 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/data";
 import { fmtDateShort, money } from "@/lib/format";
 import {
-  KIND_LABEL, PRODUCT_COLS, REDEMPTION_LABEL, STORE_PAGE_SIZE, conditionLabel, filterStoreItems, productImageUrl, storeItemDetail,
-  type Product, type ProductKind, type RedemptionStatus, type StoreItem,
+  KIND_LABEL, PRODUCT_COLS, REDEMPTION_LABEL, STORE_PAGE_SIZE, conditionLabel, filterOptions, filterStoreItems, parseStoreFilter,
+  productImageUrl, storeItemDetail, type Product, type ProductKind, type RedemptionStatus, type StoreItem,
 } from "@/lib/catalog";
 import { CancelButton, RedeemButton } from "./Redeem";
+import { StoreFilters } from "./StoreFilters";
 
 export const metadata: Metadata = { title: "Catálogo" };
 
@@ -24,8 +25,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/catalogo">[
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
   const kind: ProductKind = one(sp.tipo) === "singles" ? "single" : "sealed";
-  const q = one(sp.q).trim().slice(0, 80);
-  const cat = one(sp.cat);
+  const filter = parseStoreFilter(sp);
   const page = Math.max(1, Number.parseInt(one(sp.p), 10) || 1);
   const [user, supabase] = await Promise.all([getCurrentUser(), createClient()]);
   const pid = user?.playerId ?? null;
@@ -38,13 +38,24 @@ async function Content({ searchParams }: { searchParams: PageProps<"/catalogo">[
       : Promise.resolve({ data: [] }),
   ]);
   const balance = (balanceRes.data ?? []).reduce((s, t) => s + t.amount, 0);
+  const afford = !!pid && filter.afford;
+  const max = afford ? balance : null;
   const all = (products ?? []) as Product[];
-  const store = (Array.isArray(storeRes.data) ? storeRes.data : []) as StoreItem[];
-  const count = (k: ProductKind) => all.filter((p) => p.kind === k).length + (k === "single" ? store.length : 0);
-  const list = all.filter((p) => p.kind === kind);
+  const store = ((Array.isArray(storeRes.data) ? storeRes.data : []) as StoreItem[]).map((i) => ({ ...i, kind: i.kind === "sealed" ? "sealed" : "single" }) as StoreItem);
+  const count = (k: ProductKind) =>
+    all.filter((p) => p.kind === k && (max === null || p.price <= max)).length + store.filter((i) => i.kind === k && (max === null || i.price <= max)).length;
+  const list = all.filter((p) => p.kind === kind && (max === null || p.price <= max));
+  const storeOfKind = store.filter((i) => i.kind === kind);
   const cats = [...new Set(list.map((p) => p.category))];
   type Mine = { id: string; price: number; status: RedemptionStatus; note: string | null; created_at: string; item_name: string | null; products: { name: string } | null };
   const mine = (mineRes.data ?? []) as unknown as Mine[];
+  const tabHref = (k: ProductKind, withAfford = afford) => {
+    const params = new URLSearchParams();
+    if (k === "single") params.set("tipo", "singles");
+    if (withAfford) params.set("alcanza", "1");
+    const qs = params.toString();
+    return qs ? `/catalogo?${qs}` : "/catalogo";
+  };
 
   return (
     <>
@@ -59,11 +70,17 @@ async function Content({ searchParams }: { searchParams: PageProps<"/catalogo">[
 
       <nav className="seg kinds" aria-label="Tipo de producto">
         {(Object.keys(KIND_LABEL) as ProductKind[]).map((k) => (
-          <Link key={k} href={k === "single" ? "/catalogo?tipo=singles" : "/catalogo"} aria-current={k === kind ? "page" : undefined} replace scroll={false}>
+          <Link key={k} href={tabHref(k)} aria-current={k === kind ? "page" : undefined} replace scroll={false}>
             {KIND_LABEL[k]} <span className="note">{count(k)}</span>
           </Link>
         ))}
       </nav>
+
+      {afford && (
+        <p className="note affordnote">
+          Mostrando solo lo que podés canjear con tus {money(balance)}. <Link href={tabHref(kind, false)}>Ver todo</Link>
+        </p>
+      )}
 
       {cats.map((c) => (
         <section key={c} className="card">
@@ -92,11 +109,18 @@ async function Content({ searchParams }: { searchParams: PageProps<"/catalogo">[
         </section>
       ))}
 
-      {kind === "single" && (
-        <StoreStock items={store} failed={!!storeRes.error} q={q} cat={cat} page={page} balance={balance} loggedIn={!!pid} />
-      )}
+      <StoreStock
+        kind={kind}
+        items={storeOfKind}
+        failed={!!storeRes.error}
+        filter={{ ...filter, max }}
+        afford={afford}
+        page={page}
+        balance={balance}
+        loggedIn={!!pid}
+      />
 
-      {!list.length && (kind === "sealed" || (!store.length && !storeRes.error)) && (
+      {!list.length && !storeOfKind.length && !storeRes.error && (
         <section className="card"><p className="empty">{kind === "single" ? "Todavía no hay singles en el catálogo." : "Todavía no hay productos sellados en el catálogo."}</p></section>
       )}
 
@@ -121,55 +145,52 @@ async function Content({ searchParams }: { searchParams: PageProps<"/catalogo">[
   );
 }
 
-/** Cartas del stock de la tienda, con buscador, filtro por tipo y páginas. */
-function StoreStock({ items, failed, q, cat, page, balance, loggedIn }: { items: StoreItem[]; failed: boolean; q: string; cat: string; page: number; balance: number; loggedIn: boolean }) {
-  if (failed) return <section className="card"><h3>Cartas de la tienda</h3><p className="err">No pudimos cargar el stock de la tienda. Probá de nuevo en un rato.</p></section>;
+type Filter = ReturnType<typeof parseStoreFilter> & { max: number | null };
+
+/** Stock de la tienda de un tipo (singles o sellado), con filtros y páginas. */
+function StoreStock({ kind, items, failed, filter, afford, page, balance, loggedIn }: { kind: ProductKind; items: StoreItem[]; failed: boolean; filter: Filter; afford: boolean; page: number; balance: number; loggedIn: boolean }) {
+  const title = kind === "single" ? "Cartas de la tienda" : "Sellado de la tienda";
+  if (failed) return <section className="card"><h3>{title}</h3><p className="err">No pudimos cargar el stock de la tienda. Probá de nuevo en un rato.</p></section>;
   if (!items.length) return null;
-  const categories = [...new Set(items.map((i) => i.category).filter(Boolean))].sort();
-  const found = filterStoreItems(items, q, cat);
+  const options = filterOptions(items);
+  const found = filterStoreItems(items, filter);
   const pages = Math.max(1, Math.ceil(found.length / STORE_PAGE_SIZE));
   const current = Math.min(page, pages);
   const shown = found.slice((current - 1) * STORE_PAGE_SIZE, current * STORE_PAGE_SIZE);
-  const href = (o: { cat?: string; p?: number; q?: string }) => {
-    const params = new URLSearchParams({ tipo: "singles" });
-    const text = o.q ?? q;
-    if (text) params.set("q", text);
-    const c = o.cat ?? cat;
-    if (c) params.set("cat", c);
-    if (o.p && o.p > 1) params.set("p", String(o.p));
+  const pageHref = (p: number) => {
+    const params = new URLSearchParams();
+    if (kind === "single") params.set("tipo", "singles");
+    const keys: [string, string][] = [["q", filter.q], ["cat", filter.cat], ["exp", filter.set], ["rareza", filter.rarity], ["idioma", filter.lang]];
+    for (const [k, v] of keys) if (v) params.set(k, v);
+    if (filter.sort !== "precio-desc") params.set("orden", filter.sort);
+    if (afford) params.set("alcanza", "1");
+    if (p > 1) params.set("p", String(p));
     return `/catalogo?${params}`;
   };
 
   return (
     <section className="card">
-      <h3>Cartas de la tienda <span className="note">{items.length} disponibles</span></h3>
-      <p className="note">Cartas sueltas del stock del local. 1 crédito = $1. Al canjear la carta queda separada para vos y la retirás en el local.</p>
-      <form className="row storesearch" action="/catalogo">
-        <input type="hidden" name="tipo" value="singles" />
-        {cat && <input type="hidden" name="cat" value={cat} />}
-        <input type="search" name="q" defaultValue={q} placeholder="Buscar carta o expansión" aria-label="Buscar carta" />
-        <button className="pri">Buscar</button>
-        {q && <Link className="btn" href={href({ q: "" })}>Limpiar</Link>}
-      </form>
-      {categories.length > 1 && (
-        <div className="chips storecats">
-          <Link href={href({ cat: "" })} aria-current={!cat ? "page" : undefined} scroll={false}>Todas</Link>
-          {categories.map((c) => (
-            <Link key={c} href={href({ cat: c })} aria-current={c === cat ? "page" : undefined} scroll={false}>{c}</Link>
-          ))}
-        </div>
-      )}
+      <h3>{title} <span className="note">{found.length === items.length ? `${items.length} disponibles` : `${found.length} de ${items.length}`}</span></h3>
+      <p className="note">
+        {kind === "single" ? "Cartas sueltas del stock del local." : "Productos sellados del stock del local."} 1 crédito = $1. Al canjear queda separado para vos y lo retirás en el local.
+      </p>
+      <StoreFilters
+        kind={kind}
+        options={options}
+        value={{ q: filter.q, cat: filter.cat, set: filter.set, rarity: filter.rarity, lang: filter.lang, sort: filter.sort, afford }}
+        balance={loggedIn ? balance : null}
+      />
       {shown.length ? (
-        <ul className="products cards">
+        <ul className={kind === "single" ? "products cards" : "products"}>
           {shown.map((i) => (
             <li key={i.id}>
-              <div className="pimg cardimg">
+              <div className={kind === "single" ? "pimg cardimg" : "pimg"}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {i.image_url ? <img src={i.image_url} alt={i.name} loading="lazy" /> : <span aria-hidden="true">🃏</span>}
+                {i.image_url ? <img src={i.image_url} alt={i.name} loading="lazy" /> : <span aria-hidden="true">{kind === "single" ? "🃏" : "🎁"}</span>}
               </div>
               <div className="pbody">
                 <b>{i.name}</b>
-                <span className="note" title={conditionLabel(i.condition)}>{storeItemDetail(i)}</span>
+                <span className="note" title={kind === "single" ? conditionLabel(i.condition) : undefined}>{storeItemDetail(i)}</span>
                 <span className="price">{money(i.price)}</span>
                 <span className="note">{i.available === 1 ? "Queda 1" : `Quedan ${i.available}`}</span>
                 <RedeemButton id={i.id} name={i.name} price={i.price} canAfford={balance >= i.price} soldOut={false} loggedIn={loggedIn} store />
@@ -178,13 +199,13 @@ function StoreStock({ items, failed, q, cat, page, balance, loggedIn }: { items:
           ))}
         </ul>
       ) : (
-        <p className="empty">No encontramos cartas con esa búsqueda.</p>
+        <p className="empty">{afford ? "Con tus créditos todavía no te alcanza para nada de esto. Probá sacando filtros." : "No encontramos nada con esos filtros."}</p>
       )}
       {pages > 1 && (
         <nav className="row pager" aria-label="Páginas">
-          {current > 1 && <Link className="btn" href={href({ p: current - 1 })}>← Anterior</Link>}
-          <span className="note">Página {current} de {pages} · {found.length} cartas</span>
-          {current < pages && <Link className="btn" href={href({ p: current + 1 })}>Siguiente →</Link>}
+          {current > 1 && <Link className="btn" href={pageHref(current - 1)}>← Anterior</Link>}
+          <span className="note">Página {current} de {pages}</span>
+          {current < pages && <Link className="btn" href={pageHref(current + 1)}>Siguiente →</Link>}
         </nav>
       )}
     </section>
