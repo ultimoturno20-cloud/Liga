@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireStaff } from "@/lib/data";
 import { fmtDateShort, money } from "@/lib/format";
-import { PRODUCT_COLS, productImageUrl, type Product } from "@/lib/catalog";
+import { KIND_CATEGORIES, KIND_LABEL, PRODUCT_COLS, productImageUrl, type Product, type ProductKind } from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/server";
 import { ProductForm } from "./ProductForm";
 import { ResolveButtons } from "./Pending";
@@ -32,7 +32,9 @@ async function Content() {
       .limit(15),
   ]);
   const list = (products ?? []) as Product[];
-  const categories = [...new Set(["Sellado", "Sobres y blisters", "Elite Trainer Box", "Premium", "Accesorios", "Inscripciones", ...list.map((p) => p.category)])];
+  const categories = Object.fromEntries(
+    (Object.keys(KIND_CATEGORIES) as ProductKind[]).map((k) => [k, [...new Set([...KIND_CATEGORIES[k], ...list.filter((p) => p.kind === k).map((p) => p.category)])]]),
+  ) as Record<ProductKind, string[]>;
   type Req = { id: string; price: number; created_at: string; products: { name: string } | null; players: { id: string; display_name: string } | null };
   type Done = { id: string; price: number; status: string; decided_at: string; products: { name: string } | null; players: { display_name: string } | null };
   const pending = (reqs ?? []) as unknown as Req[];
@@ -82,7 +84,7 @@ async function Content() {
                   <summary>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {productImageUrl(p.image_path) ? <img src={productImageUrl(p.image_path)!} alt="" /> : <span className="ph">🎁</span>}
-                    <span><b>{p.name}</b><span className="note"> · {p.category}</span></span>
+                    <span><b>{p.name}</b><span className="note"> · {KIND_LABEL[p.kind]} · {p.category}</span></span>
                     <span className="n"><b>{money(p.price)}</b></span>
                     <span className="note">{p.stock === null ? "Sin límite" : `Stock ${p.stock}`}</span>
                     <span className={`pill ${p.active ? "ok" : ""}`}>{p.active ? "Visible" : "Oculto"}</span>

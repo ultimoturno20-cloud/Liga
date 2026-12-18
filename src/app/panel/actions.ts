@@ -307,6 +307,7 @@ export type ProductInput = {
   id?: string;
   name: string;
   description: string;
+  kind: "sealed" | "single";
   category: string;
   price: number;
   stock: number | null;
@@ -321,6 +322,7 @@ export async function saveProduct(p: ProductInput) {
   const row = {
     name: p.name.replace(/\s+/g, " ").trim(),
     description: p.description.trim() || null,
+    kind: p.kind === "single" ? "single" : "sealed",
     category: p.category.replace(/\s+/g, " ").trim() || "Otros",
     price: Math.round(p.price),
     stock: p.stock === null || Number.isNaN(p.stock) ? null : Math.max(0, Math.round(p.stock)),
