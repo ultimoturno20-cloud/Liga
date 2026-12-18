@@ -213,6 +213,16 @@ fieldset{border:0;padding:0;margin:0}
 .plist details .pform{padding:14px}
 @media (max-width:640px){.plist summary{grid-template-columns:44px 1fr auto}.plist summary>.note,.plist summary>.pill{display:none}}
 .kinds{margin:0 0 16px;max-width:360px}
+.products .pimg.cardimg{aspect-ratio:5/7;padding:8px}
+.storesearch{margin:4px 0 12px}
+.storesearch input[type=search]{flex:1;min-width:180px}
+.storesearch button,.storesearch .btn{flex:none;width:auto}
+.products.cards{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+@media (max-width:640px){.products.cards{grid-template-columns:1fr 1fr;gap:10px}.products.cards .pbody{padding:10px}.products.cards .price{font-size:17px}}
+.storecats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.storecats a{padding:6px 12px;border-radius:99px;border:1px solid var(--line);color:inherit;text-decoration:none;font-size:14px}
+.storecats a[aria-current=page]{background:#fff;color:#111;border-color:#fff}
+.pager{justify-content:center;align-items:center;margin-top:14px}
 .kinds a{flex:1;text-align:center;color:#fff;text-decoration:none;min-height:38px;line-height:38px;border-radius:9px;font-weight:600}
 .kinds a[aria-current=page]{background:#fff;color:#111}
 .kinds a[aria-current=page] .note{color:#555}
