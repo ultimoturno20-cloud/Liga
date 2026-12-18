@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { LeagueTag } from "@/components/LeagueTag";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser, getLeagues } from "@/lib/data";
-import { fmtDate, fmtDateShort } from "@/lib/format";
+import { fmtDate, fmtDateShort, fmtTime } from "@/lib/format";
 import type { League } from "@/lib/types";
 import { JoinButton } from "./JoinButton";
 
@@ -48,7 +48,8 @@ async function LeagueSections() {
 
   const card = (l: League) => {
     const le = evs.filter((e) => e.league_id === l.id);
-    const live = le.find((e) => e.status === "running" || e.status === "checkin");
+    // Una liga terminada no se muestra "en juego" aunque le haya quedado una fecha abierta.
+    const live = l.status === "finished" ? undefined : le.find((e) => e.status === "running" || e.status === "checkin");
     const next = le.find((e) => e.status === "scheduled");
     const st = statusOf(l);
     return (
@@ -65,7 +66,7 @@ async function LeagueSections() {
         <dl>
           {st === "upcoming" && <><dt>Empieza</dt><dd>{fmtDate(l.starts_on)}</dd></>}
           {l.status === "finished" && <><dt>Jugada</dt><dd>{fmtDateShort(l.starts_on)} al {fmtDateShort(l.ends_on)}</dd></>}
-          {st === "active" && next && <><dt>Próxima</dt><dd>Fecha {next.number}, {fmtDate(next.starts_at)}</dd></>}
+          {st === "active" && next && <><dt>Próxima</dt><dd>Fecha {next.number}, {fmtDate(next.starts_at)} · {fmtTime(next.starts_at)} hs</dd></>}
           <dt>Formato</dt>
           <dd>{l.format} · mejor de {l.best_of}{l.top_cut ? ` · top ${l.top_cut}` : ""}</dd>
           <dt>Fechas</dt>

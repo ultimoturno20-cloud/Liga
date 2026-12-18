@@ -5,7 +5,7 @@ import { LeagueTag } from "@/components/LeagueTag";
 import { PushToggle } from "@/components/PushToggle";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser, getEventRegistration, getEventSnapshot, getLeague, getLeagueEvents, pickCurrentEvent } from "@/lib/data";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtTime } from "@/lib/format";
 import { DeckForm } from "./DeckForm";
 import { LiveEvent } from "./LiveEvent";
 import { Registration } from "./Registration";
@@ -29,11 +29,12 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const head = (
     <div>
       <p className="note" style={{ margin: "0 0 6px" }}>
-        {event ? `Fecha ${event.number} · ${fmtDate(event.starts_at)}` : "Sin fechas programadas"}
+        {event ? `Fecha ${event.number} · ${fmtDate(event.starts_at)} · ${fmtTime(event.starts_at)} hs` : "Sin fechas programadas"}
       </p>
       <h1 style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
         {league.name} <LeagueTag kind={league.kind} />
       </h1>
+      {league.description && <p className="note" style={{ margin: "6px 0 0" }}>{league.description}</p>}
     </div>
   );
   const lastFinished = events.filter((e) => e.status === "finished").at(-1);
