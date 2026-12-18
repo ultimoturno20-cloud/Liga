@@ -418,3 +418,34 @@ export async function linkPlayer(accountPlayerId: string, unlinkedId: string) {
   revalidatePath("/creditos");
   redirect(`/panel/usuarios/${data as string}`);
 }
+
+// El organizador carga o corrige la lista de cualquier jugador, también con la fecha terminada.
+export async function saveDecklistAdmin(eventId: string, playerId: string, archetype: string, list: string) {
+  const { supabase } = await staff();
+  const a = archetype.trim().replace(/\s+/g, " ");
+  if (!playerId) return { error: "Elegí el jugador" };
+  if (!a) return { error: "Poné el nombre del mazo" };
+  if (a.length > 60) return { error: "El nombre del mazo es muy largo" };
+  if (list.length > 6000) return { error: "La lista es muy larga" };
+  const { error } = await supabase.from("decklists").upsert(
+    { event_id: eventId, player_id: playerId, archetype: a, list: list.trim() || null, updated_at: new Date().toISOString() },
+    { onConflict: "event_id,player_id" },
+  );
+  if (error) return { error: error.message };
+  revalidateDecks(eventId, playerId);
+  return { ok: true as const };
+}
+
+export async function deleteDecklistAdmin(eventId: string, playerId: string) {
+  const { supabase } = await staff();
+  const { error } = await supabase.from("decklists").delete().eq("event_id", eventId).eq("player_id", playerId);
+  if (error) return { error: error.message };
+  revalidateDecks(eventId, playerId);
+  return { ok: true as const };
+}
+
+function revalidateDecks(eventId: string, playerId: string) {
+  revalidatePath(`/panel/fechas/${eventId}`);
+  revalidatePath(`/jugadores/${playerId}`);
+  revalidatePath("/ligas/[id]/mazos", "page");
+}
