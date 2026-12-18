@@ -8,6 +8,7 @@ import { fmtDate, fmtDateShort, money } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { ROLE_LABEL, type StaffUser } from "@/lib/users";
 import { adjustCredits } from "../../actions";
+import { LinkPlayer } from "./LinkPlayer";
 
 export const metadata: Metadata = { title: "Usuario · Panel" };
 
@@ -26,13 +27,14 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await createClient();
-  const [{ data: found }, { data: txData }] = await Promise.all([
+  const [{ data: found }, { data: txData }, { data: unlinked }] = await Promise.all([
     supabase.rpc("staff_users").eq("player_id", id).maybeSingle(),
     supabase
       .from("credit_transactions")
       .select("id, amount, reason, created_at, leagues(name), profiles!credit_transactions_created_by_fkey(display_name)")
       .eq("player_id", id)
       .order("created_at", { ascending: false }),
+    supabase.from("players").select("id, display_name, pokemon_id").is("profile_id", null).order("display_name"),
   ]);
   const u = found as StaffUser | null;
   if (!u) notFound();
@@ -92,6 +94,13 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
               {info.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
             </dl>
           </section>
+          {u.profile_id && (
+            <section className="card">
+              <h3>Unir con un jugador sin cuenta</h3>
+              <p className="note">Si este jugador ya jugó antes de crearse la cuenta (por ejemplo, importado de TOM) y no se vinculó solo, unilo acá: queda un solo jugador con el historial, los créditos y la cuenta. Si tienen Player ID distinto, queda el del jugador sin cuenta.</p>
+              <LinkPlayer playerId={id} options={unlinked ?? []} />
+            </section>
+          )}
           <section className="card">
             <h3>Sumar o descontar créditos</h3>
             <form action={adjustCredits} className="form">

@@ -27,3 +27,9 @@ export function authErrorMessage(code: string | undefined, message: string): str
   if (code === "email_address_invalid" || m.includes("invalid") && m.includes("email")) return "Ese email no es válido. Revisalo.";
   return "No pudimos crear la cuenta. Probá de nuevo en un momento y, si sigue, avisale al organizador.";
 }
+
+/** Compara dos Player ID como lo hace la base: solo los números, sin ceros a la izquierda. */
+export function samePid(a: string | null | undefined, b: string | null | undefined): boolean {
+  const n = (x: string | null | undefined) => (x ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  return n(a) !== "" && n(a) === n(b);
+}
