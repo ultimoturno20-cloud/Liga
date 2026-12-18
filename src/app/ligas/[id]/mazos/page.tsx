@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { DeckView } from "@/components/DeckView";
 import { LeagueTag } from "@/components/LeagueTag";
 import { PlayerLink } from "@/components/PlayerLink";
 import { createClient } from "@/lib/supabase/server";
@@ -10,18 +12,21 @@ import { archetypeStats } from "@/lib/stats";
 
 export const metadata: Metadata = { title: "Mazos" };
 
-export default function MazosPage({ params }: PageProps<"/ligas/[id]/mazos">) {
+export default function MazosPage({ params, searchParams }: PageProps<"/ligas/[id]/mazos">) {
   return (
     <Suspense fallback={<p className="empty">Cargando mazos…</p>}>
-      <Content params={params} />
+      <Content params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
 type DeckRow = { event_id: string; player_id: string; archetype: string; list: string | null; players: { display_name: string } };
 
-async function Content({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+async function Content({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
   const league = await getLeague(id);
   if (!league) notFound();
   const events = (await getLeagueEvents(id)).filter((e) => e.status === "finished");
@@ -41,7 +46,9 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     matches,
   );
   const max = stats[0]?.decks || 1;
-  const last = events.at(-1);
+  // ?fecha=3 muestra las listas de esa fecha; sin nada, la última terminada.
+  const wanted = Number(sp.fecha);
+  const last = events.find((e) => e.number === wanted) ?? events.at(-1);
   const lastDecks = last
     ? rows
         .filter((d) => d.event_id === last.id)
@@ -94,7 +101,16 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         </section>
         {last && (
           <section className="card" style={{ margin: 0 }}>
-            <h3>Fecha {last.number} · {fmtDateShort(last.starts_at)}</h3>
+            <h3>Listas · Fecha {last.number} · {fmtDateShort(last.starts_at)}</h3>
+            {events.length > 1 && (
+              <nav className="fechas" aria-label="Elegir fecha">
+                {[...events].reverse().map((e) => (
+                  <Link key={e.id} href={`/ligas/${league.id}/mazos?fecha=${e.number}`} aria-current={e.id === last.id ? "page" : undefined} scroll={false}>
+                    Fecha {e.number}
+                  </Link>
+                ))}
+              </nav>
+            )}
             {lastDecks.length ? (
               <ul className="decks">
                 {lastDecks.map((d) => (
@@ -104,7 +120,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                         <span className={`pos ${d.rank <= 3 ? "podium" : ""}`}>{d.rank < 999 ? d.rank : "-"}</span>
                         <span><b>{d.archetype}</b><br /><span className="note"><PlayerLink id={d.player_id} name={d.players.display_name} /></span></span>
                       </summary>
-                      {d.list ? <pre className="decklist">{d.list}</pre> : <p className="note">No cargó la lista completa.</p>}
+                      {d.list ? <DeckView list={d.list} /> : <p className="note">No cargó la lista completa.</p>}
                     </details>
                   </li>
                 ))}
