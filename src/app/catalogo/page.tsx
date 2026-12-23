@@ -29,9 +29,10 @@ async function Content({ searchParams }: { searchParams: PageProps<"/catalogo">[
   const page = Math.max(1, Number.parseInt(one(sp.p), 10) || 1);
   const [user, supabase] = await Promise.all([getCurrentUser(), createClient()]);
   const pid = user?.playerId ?? null;
-  const [{ data: products }, storeRes, balanceRes, mineRes] = await Promise.all([
+  const [{ data: products }, storeRes, pausedRes, balanceRes, mineRes] = await Promise.all([
     supabase.from("products").select(PRODUCT_COLS).eq("active", true).order("sort").order("name"),
     supabase.rpc("store_catalog"),
+    supabase.rpc("store_paused"),
     pid ? supabase.from("credit_transactions").select("amount").eq("player_id", pid) : Promise.resolve({ data: [] as { amount: number }[] }),
     pid
       ? supabase.from("redemptions").select("id, price, status, note, created_at, item_name, products(name)").eq("player_id", pid).order("created_at", { ascending: false }).limit(20)
@@ -120,7 +121,11 @@ async function Content({ searchParams }: { searchParams: PageProps<"/catalogo">[
         loggedIn={!!pid}
       />
 
-      {!list.length && !storeOfKind.length && !storeRes.error && (
+      {pausedRes.data === true && !list.length && (
+        <section className="card"><p className="empty">El canje de cartas con créditos está pausado por ahora. ¡Volvé pronto!</p></section>
+      )}
+
+      {!list.length && !storeOfKind.length && !storeRes.error && pausedRes.data !== true && (
         <section className="card"><p className="empty">{kind === "single" ? "Todavía no hay singles en el catálogo." : "Todavía no hay productos sellados en el catálogo."}</p></section>
       )}
 

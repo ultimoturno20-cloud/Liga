@@ -21,7 +21,7 @@ export default function PanelCatalogoPage() {
 async function Content() {
   await requireStaff();
   const supabase = await createClient();
-  const [{ data: products }, { data: reqs }, { data: recent }, storeRes] = await Promise.all([
+  const [{ data: products }, { data: reqs }, { data: recent }, storeRes, pausedRes] = await Promise.all([
     supabase.from("products").select(PRODUCT_COLS).order("sort").order("name"),
     supabase.from("redemptions").select("id, price, created_at, item_name, item_detail, stock_item_id, products(name), players(id, display_name)").eq("status", "pending").order("created_at"),
     supabase
@@ -31,6 +31,7 @@ async function Content() {
       .order("decided_at", { ascending: false })
       .limit(15),
     supabase.rpc("store_catalog"),
+    supabase.rpc("store_paused"),
   ]);
   const store = (Array.isArray(storeRes.data) ? storeRes.data : []) as StoreItem[];
   const list = (products ?? []) as Product[];
@@ -73,7 +74,12 @@ async function Content() {
 
       <section className="card">
         <h3>Stock de la tienda</h3>
-        {storeRes.error ? (
+        {pausedRes.data === true ? (
+          <p className="note">
+            <b>Pausado.</b> Los jugadores no ven el stock ni pueden canjear cartas nuevas; los canjes ya pedidos se pueden entregar o rechazar.
+            Para reactivarlo hay que poner <code>paused = false</code> en <code>private.store_link</code> (pedíselo a Claude).
+          </p>
+        ) : storeRes.error ? (
           <p className="err">No se pudo leer el stock del Admin 2.0: {storeRes.error.message}</p>
         ) : (
           <p className="note">
