@@ -21,14 +21,25 @@ export default function PerfilPage({ searchParams }: PageProps<"/perfil">) {
   );
 }
 
+async function myPokemonId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<string> {
+  const { data, error } = await supabase.rpc("my_pokemon_id");
+  if (!error) return (data as string | null) ?? "";
+  // Hasta que se aplique la migración private_player_id, la función no existe y la columna todavía se puede leer.
+  const old = await supabase.from("players").select("pokemon_id").eq("profile_id", userId).maybeSingle();
+  if (old.error) throw new Error("No pudimos leer tu Player ID");
+  return (old.data?.pokemon_id as string | null) ?? "";
+}
+
 async function Content({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
   const recovering = (await searchParams).clave === "nueva";
   const supabase = await createClient();
   const [{ data: profile }, { data: player }] = await Promise.all([
     supabase.from("profiles").select("display_name, birth_date").eq("id", user.id).single(),
-    supabase.from("players").select("id, display_name, pokemon_id, tcg_live_user, avatar_path, title, motto").eq("profile_id", user.id).maybeSingle(),
+    supabase.from("players").select("id, display_name, tcg_live_user, avatar_path, title, motto").eq("profile_id", user.id).maybeSingle(),
   ]);
+  // Si no se puede leer el Player ID no se muestra el formulario: guardarlo vacío lo borraría.
+  const pokemonId = await myPokemonId(supabase, user.id);
   const badges = player ? await loadBadges(supabase, player.id) : [];
   const earned = new Set(badges.filter((b) => b.earned).map((b) => b.id));
   const badgeName = new Map(badges.map((b) => [b.id, b.name]));
@@ -71,7 +82,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
         <ProfileForm
           initial={{
             name: player?.display_name ?? profile?.display_name ?? "",
-            pokemonId: player?.pokemon_id ?? "",
+            pokemonId: pokemonId,
             tcgLive: player?.tcg_live_user ?? "",
             birthDate: profile?.birth_date ?? "",
           }}
