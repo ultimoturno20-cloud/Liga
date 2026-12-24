@@ -11,6 +11,7 @@ import type { EventRow, League } from "@/lib/types";
 import { EventControl } from "./EventControl";
 import { FlyerMaker } from "./FlyerMaker";
 import { DeckAdmin } from "./DeckAdmin";
+import { PrizeEditor } from "./PrizeEditor";
 import { RegistrationAdmin, type AdminRegistration } from "./RegistrationAdmin";
 
 export default function EventPanelPage({ params }: PageProps<"/panel/fechas/[id]">) {
@@ -49,6 +50,8 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     rounds: snap.rounds.length,
     pending: snap.matches.filter((m) => m.player2_id && !m.confirmed).length,
   });
+  // Para proponer los créditos: los que llegaron o, antes del check-in, los inscriptos.
+  const playing = snap.players.filter((p) => p.checked_in).length || snap.players.length || regs.filter((r) => r.status === "registered").length;
   return (
     <>
       <div className="hero">
@@ -85,6 +88,15 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           open={event.registration_open ?? true}
           regs={regs}
           checkedIn={snap.players.filter((p) => p.checked_in).map((p) => p.id)}
+        />
+      )}
+      {event.status !== "finished" && (
+        <PrizeEditor
+          eventId={id}
+          own={event.credit_prizes ?? null}
+          league={event.leagues.credit_prizes ?? []}
+          players={playing}
+          fee={event.entry_fee ?? 0}
         />
       )}
       <DeckAdmin

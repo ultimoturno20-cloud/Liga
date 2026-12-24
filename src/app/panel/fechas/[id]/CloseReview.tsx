@@ -23,9 +23,9 @@ export function CloseReview({ eventId, onClosed }: { eventId: string; onClosed: 
       setErr(null);
       setReview(r);
     });
-  const close = (order: string[]) =>
+  const close = ({ order, prizes }: Review) =>
     start(async () => {
-      const r = await closeEvent(eventId, order);
+      const r = await closeEvent(eventId, { order, prizes });
       if ("error" in r) {
         setReview(null);
         setErr(r.error ?? "No se pudo cerrar.");
@@ -76,7 +76,7 @@ export function CloseReview({ eventId, onClosed }: { eventId: string; onClosed: 
       )}
       <div className="row">
         {!review.blocked && (
-          <button className="pri" disabled={pending} onClick={() => close(review.order)}>
+          <button className="pri" disabled={pending} onClick={() => close(review)}>
             {pending ? "Un momento…" : total ? `Cerrar y acreditar ${money(total)}` : "Cerrar la fecha"}
           </button>
         )}

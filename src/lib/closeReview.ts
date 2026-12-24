@@ -28,6 +28,8 @@ export interface CloseReview {
   blocked: boolean;
   /** Orden completo que se revisó: si cambia antes de cerrar, hay que revisar de nuevo. */
   order: string[];
+  /** Créditos por puesto que se revisaron. */
+  prizes: number[];
 }
 
 export interface TomFile {
@@ -161,5 +163,6 @@ export function reviewClose(input: {
     checks,
     blocked: checks.some((c) => c.level === "block"),
     order: table.map((r) => r.id),
+    prizes,
   };
 }
