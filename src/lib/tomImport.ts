@@ -12,8 +12,9 @@ type Db = SupabaseClient<any, any, any>;
 /**
  * Sincroniza una fecha con un .tdf de TOM (se puede llamar varias veces durante el torneo).
  * Lo usan el Panel (con la sesión del organizador) y la subida automática desde la PC del local.
+ * El Player ID no se puede leer con una sesión común: el Panel pasa asStaff y se busca con staff_users().
  */
-export async function syncTomEvent(supabase: Db, eventId: string, t: TomTournament) {
+export async function syncTomEvent(supabase: Db, eventId: string, t: TomTournament, { asStaff = false } = {}) {
   const { data: ev } = await supabase
     .from("events")
     .select("id, league_id, status, total_rounds, round_minutes, tom_sanction_id")
@@ -32,16 +33,18 @@ export async function syncTomEvent(supabase: Db, eventId: string, t: TomTourname
 
   // Jugadores: se buscan por Player ID; los que no existen se crean sin cuenta.
   const ids = t.players.map((p) => p.pokemonId).filter(Boolean);
-  const { data: existing } = await supabase.from("players").select("id, pokemon_id").in("pokemon_id", ids);
-  const byPid = new Map((existing ?? []).map((p) => [p.pokemon_id as string, p.id as string]));
+  const { data: existing, error: findErr } = asStaff
+    ? await supabase.rpc("staff_users").select("id:player_id, pokemon_id").in("pokemon_id", ids)
+    : await supabase.from("players").select("id, pokemon_id").in("pokemon_id", ids);
+  if (findErr) return { error: findErr.message };
+  const byPid = new Map(((existing ?? []) as { id: string; pokemon_id: string }[]).map((p) => [p.pokemon_id, p.id]));
   const missing = t.players.filter((p) => !byPid.has(p.pokemonId));
   if (missing.length) {
-    const { data: created, error } = await supabase
-      .from("players")
-      .insert(missing.map((p) => ({ display_name: p.name || `Jugador ${p.pokemonId}`, pokemon_id: p.pokemonId })))
-      .select("id, pokemon_id");
+    // El nombre es público: si el archivo no lo trae, no se arma con el Player ID.
+    const rows = missing.map((p) => ({ id: crypto.randomUUID(), display_name: p.name || "Jugador sin nombre", pokemon_id: p.pokemonId }));
+    const { error } = await supabase.from("players").insert(rows);
     if (error) return { error: error.message };
-    for (const p of created ?? []) byPid.set(p.pokemon_id, p.id);
+    for (const p of rows) byPid.set(p.pokemon_id, p.id);
   }
   const { error: epErr } = await supabase.from("event_players").upsert(
     t.players.map((p) => ({ event_id: eventId, player_id: byPid.get(p.pokemonId)!, checked_in: true, dropped: !!p.dropped })),

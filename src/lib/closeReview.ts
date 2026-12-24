@@ -56,7 +56,7 @@ const pct = (n: number) => `${(n * 100).toLocaleString("es-AR", { maximumFractio
 export function compareWithTom(
   table: { id: string; name: string }[],
   standings: TomStanding[],
-  pokemonIds: Map<string, string | null>,
+  pokemonIds: Map<string, string>,
 ) {
   const tomOf = new Map(standings.map((s) => [s.pokemonId, s]));
   const seen = new Set<string>();
@@ -88,7 +88,7 @@ export function reviewClose(input: {
   fromTom: boolean;
   /** Último archivo de TOM guardado; null si no se guardó ninguno. */
   tom: TomFile | null;
-  pokemonIds: Map<string, string | null>;
+  pokemonIds: Map<string, string>;
 }): CloseReview {
   const { table, matches, totalRounds, prizes, fromTom, tom } = input;
   const checks: ReviewCheck[] = [];

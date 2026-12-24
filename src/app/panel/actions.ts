@@ -221,12 +221,14 @@ export async function confirmMatch(matchId: string, result: Result) {
 /** Qué falta, qué conviene mirar y el top 8 que va a quedar si se cierra la fecha ahora. No cambia nada. */
 export async function reviewCloseEvent(eventId: string): Promise<CloseReview | { error: string }> {
   const { supabase } = await staff();
-  const [snap, { data: ev }, { data: file }] = await Promise.all([
+  const [snap, { data: ev }, { data: file }, { data: users, error: usersErr }] = await Promise.all([
     getEventSnapshot(eventId),
     supabase.from("events").select("status, total_rounds, tom_sanction_id, leagues(credit_prizes, top_cut)").eq("id", eventId).maybeSingle(),
     supabase.from("event_tom_files").select("received_at, standings").eq("event_id", eventId).maybeSingle(),
+    supabase.rpc("staff_users").select("player_id, pokemon_id").not("pokemon_id", "is", null),
   ]);
   if (!ev) return { error: "Fecha inexistente" };
+  if (usersErr) return { error: usersErr.message };
   if (ev.status === "finished") return { error: "La fecha ya está cerrada." };
   const league = ev.leagues as unknown as { credit_prizes: number[]; top_cut: number } | null;
   return reviewClose({
@@ -237,7 +239,7 @@ export async function reviewCloseEvent(eventId: string): Promise<CloseReview | {
     topCut: league?.top_cut ?? 0,
     fromTom: !!ev.tom_sanction_id,
     tom: file ? { receivedAt: file.received_at, standings: file.standings as TomStanding[] } : null,
-    pokemonIds: new Map(snap.players.map((p) => [p.id, p.pokemon_id])),
+    pokemonIds: new Map(((users ?? []) as { player_id: string; pokemon_id: string }[]).map((p) => [p.player_id, p.pokemon_id])),
   });
 }
 
@@ -300,7 +302,7 @@ export async function adjustCredits(f: FormData) {
 /** Carga jugadores, rondas y resultados de un archivo de TOM en una fecha. */
 export async function importTom(eventId: string, t: TomTournament) {
   const { supabase } = await staff();
-  const r = await syncTomEvent(supabase, eventId, t);
+  const r = await syncTomEvent(supabase, eventId, t, { asStaff: true });
   if ("ok" in r) revalidatePath(`/panel/fechas/${eventId}`);
   return r;
 }
