@@ -10,6 +10,7 @@ import { byPlayerToProfile, pushToAll, pushToProfiles } from "@/lib/notify";
 import { notifyRound, syncTomEvent } from "@/lib/tomImport";
 import { hashStoreToken, newStoreToken } from "@/lib/storeToken";
 import { parseCapacity, parseFee } from "@/lib/registration";
+import { checkPrizes, eventPrizes } from "@/lib/prizes";
 
 async function staff() {
   const user = await getCurrentUser();
@@ -221,14 +222,14 @@ export async function closeEvent(eventId: string) {
   const { user, supabase } = await staff();
   const snap = await getEventSnapshot(eventId);
   if (snap.matches.some((m) => m.player2_id && !m.confirmed)) return { error: "Hay resultados sin confirmar." };
-  const { data: ev } = await supabase.from("events").select("number, league_id, status, leagues(credit_prizes)").eq("id", eventId).single();
+  const { data: ev } = await supabase.from("events").select("*, leagues(credit_prizes)").eq("id", eventId).single();
   if (!ev) return { error: "Fecha inexistente" };
   if (ev.status === "finished") return { error: "La fecha ya está cerrada." };
   const table = eventStandings(snap);
   for (const [i, r] of table.entries()) {
     await supabase.from("event_players").update({ final_rank: i + 1 }).eq("event_id", eventId).eq("player_id", r.id);
   }
-  const prizes: number[] = (ev.leagues as unknown as { credit_prizes: number[] } | null)?.credit_prizes ?? [];
+  const prizes = eventPrizes(ev.credit_prizes, ev.leagues?.credit_prizes);
   const tx = table
     .slice(0, prizes.length)
     .map((r, i) => ({
@@ -367,6 +368,24 @@ export async function saveRegistrationSettings(eventId: string, input: { capacit
   if (error) return { error: error.message };
   revalidatePath(`/panel/fechas/${eventId}`);
   revalidatePath(`/ligas/${ev.league_id}`);
+  return { ok: true as const };
+}
+
+/** Créditos por puesto propios de la fecha. null = volver a usar los de la liga. */
+export async function saveEventPrizes(eventId: string, prizes: number[] | null) {
+  const { supabase } = await staff();
+  const bad = checkPrizes(prizes);
+  if (bad) return bad;
+  const { data, error } = await supabase
+    .from("events")
+    .update({ credit_prizes: prizes })
+    .eq("id", eventId)
+    .neq("status", "finished")
+    .select("id")
+    .maybeSingle();
+  if (error) return { error: error.message };
+  if (!data) return { error: "La fecha ya está cerrada: los créditos no se pueden cambiar." };
+  revalidatePath(`/panel/fechas/${eventId}`);
   return { ok: true as const };
 }
 

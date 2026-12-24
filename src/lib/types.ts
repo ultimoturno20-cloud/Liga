@@ -36,6 +36,8 @@ export interface EventRow {
   capacity?: number | null;
   entry_fee?: number;
   registration_open?: boolean;
+  /** Créditos por puesto propios de la fecha; null = los de la liga. */
+  credit_prizes?: number[] | null;
 }
 
 export interface Player {
