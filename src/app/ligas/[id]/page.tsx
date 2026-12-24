@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
 import { LeagueTag } from "@/components/LeagueTag";
+import { ClaimHint } from "@/components/ClaimHint";
 import { PushToggle } from "@/components/PushToggle";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser, getEventRegistration, getEventSnapshot, getLeague, getLeagueEvents, pickCurrentEvent } from "@/lib/data";
@@ -84,6 +85,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         matches: snap.matches,
       }}
     />
+    {!user && snap.players.some((p) => !p.profile_id) && <ClaimHint />}
     {reg && (
       <Registration
         eventId={event.id}

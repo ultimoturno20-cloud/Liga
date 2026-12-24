@@ -272,7 +272,7 @@ export async function adjustCredits(f: FormData) {
 /** Carga jugadores, rondas y resultados de un archivo de TOM en una fecha. */
 export async function importTom(eventId: string, t: TomTournament) {
   const { supabase } = await staff();
-  const r = await syncTomEvent(supabase, eventId, t);
+  const r = await syncTomEvent(supabase, eventId, t, { asStaff: true });
   if ("ok" in r) revalidatePath(`/panel/fechas/${eventId}`);
   return r;
 }
