@@ -1,16 +1,18 @@
 "use client";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { claimResultPath, safeNext } from "@/lib/claim";
 import { authErrorMessage, emailTypo } from "@/lib/signup";
 import { signUpPlayer } from "./actions";
 
-export function LoginForm() {
+export function LoginForm({ claim }: { claim: { id: string; name: string } | null }) {
   const router = useRouter();
   const params = useSearchParams();
-  const rawNext = params.get("next") ?? "/ligas";
-  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/ligas";
-  const [mode, setMode] = useState<"login" | "signup" | "reset">("login");
+  const next = claim ? claimResultPath(claim.id) : safeNext(params.get("next"));
+  const [mode, setMode] = useState<"login" | "signup" | "reset">(params.get("modo") === "registro" ? "signup" : "login");
+  const [noPid, setNoPid] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,6 +25,12 @@ export function LoginForm() {
   };
 
   async function submit(form: FormData) {
+    // Para reclamar un perfil hace falta el Player ID: se avisa una vez y se deja seguir sin él.
+    if (mode === "signup" && claim && !noPid && !String(form.get("pid") ?? "").trim()) {
+      setNoPid(true);
+      setInfo(null);
+      return setError("Sin tu Player ID, el historial no se une solo a tu cuenta. Cargalo, o tocá «Crear cuenta» de nuevo para seguir sin él y pedirle al organizador que lo una.");
+    }
     setBusy(true);
     setError(null);
     setInfo(null);
@@ -99,22 +107,28 @@ export function LoginForm() {
       <p className="note" style={{ margin: 0 }}>
         {mode === "reset"
           ? "Poné el email de tu cuenta y te mandamos un link para elegir una contraseña nueva."
-          : "Con tu cuenta ves tus mesas, reportás resultados y seguís tus créditos."}
+          : mode === "signup" && claim
+            ? `Con tu Player ID, el perfil de ${claim.name} pasa a ser tuyo, con sus fechas y créditos.`
+            : "Con tu cuenta ves tus mesas, reportás resultados y seguís tus créditos."}
       </p>
-      <form action={submit} className="login" style={{ margin: 0 }}>
+      <form onSubmit={(e) => { e.preventDefault(); void submit(new FormData(e.currentTarget)); }} className="login" style={{ margin: 0 }}>
         {mode === "signup" && (
           <>
             <label>
               Nombre para mostrar
-              <input id="name" name="name" required autoComplete="nickname" />
+              <input id="name" name="name" required autoComplete="nickname" defaultValue={claim?.name} />
             </label>
             <label>
               Usuario de Pokémon TCG Live (opcional)
               <input id="tcg" name="tcg" />
             </label>
             <label>
-              Player ID de Play! Pokémon (opcional)
-              <input id="pid" name="pid" inputMode="numeric" />
+              Player ID de Play! Pokémon{claim ? "" : " (opcional)"}
+              <input id="pid" name="pid" inputMode="numeric" autoComplete="off" aria-describedby="pid-help" />
+              <span id="pid-help" className="note">
+                Es el número con el que te anotaste en el torneo. Une tu cuenta con las fechas que ya jugaste. Solo lo ven vos y el organizador.{" "}
+                <Link href="/sumate" target="_blank">¿Dónde lo encuentro?</Link>
+              </span>
             </label>
           </>
         )}
