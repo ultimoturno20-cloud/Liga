@@ -121,6 +121,12 @@ export async function syncTomEvent(supabase: Db, eventId: string, t: TomTourname
     .update({ status: "running", total_rounds: total, tom_sanction_id: t.sanctionId ?? ev.tom_sanction_id ?? "tom" })
     .eq("id", eventId);
 
+  // Posiciones de TOM, para compararlas al cerrar. Si falla no corta el torneo: la revisión avisa que faltan.
+  const { error: tomErr } = await supabase
+    .from("event_tom_files")
+    .upsert({ event_id: eventId, received_at: new Date().toISOString(), standings: t.standings }, { onConflict: "event_id" });
+  if (tomErr) console.error("No se guardaron las posiciones de TOM:", tomErr.message);
+
   // Avisos al celular si apareció una ronda nueva en juego.
   let sent = 0;
   if (newRound) {

@@ -5,11 +5,12 @@ import { matchStatus, useCountdown, useEventLive, type LiveSnapshot } from "@/co
 import { RESULT_LABEL } from "@/lib/format";
 import type { Result } from "@/lib/swiss";
 import { parseTdf, type TomTournament } from "@/lib/tom";
-import { addPlayer, closeEvent, confirmMatch, generateRound, importTom, setEventStatus, setPlayerFlag } from "../../actions";
+import { addPlayer, confirmMatch, generateRound, importTom, setEventStatus, setPlayerFlag } from "../../actions";
+import { CloseReview } from "./CloseReview";
 
 const avisos = (n = 0) => (n ? ` (${n} aviso${n === 1 ? "" : "s"} al celular)` : "");
 
-type Ev = { id: string; status: string; total_rounds: number | null; checkin_code: string; ends: string | null; tom: string | null };
+type Ev = { id: string; status: string; total_rounds: number | null; checkin_code: string; stale: boolean; ends: string | null; tom: string | null };
 
 export function EventControl({ event, allPlayers, initial }: {
   event: Ev;
@@ -29,6 +30,8 @@ export function EventControl({ event, allPlayers, initial }: {
   const total = event.total_rounds;
   const lastDone = round && open.length === 0;
   const isLast = !!round && !!total && round.number >= total;
+  // Se cierra al terminar la última ronda; si ya pasaron horas, también con menos rondas de las previstas.
+  const canClose = event.status !== "finished" && !!round && ((isLast && lastDone) || event.stale);
   const run = (f: () => Promise<{ error?: string } | { ok: boolean } | void>, ok?: string) =>
     start(async () => {
       const r = await f();
@@ -68,16 +71,16 @@ export function EventControl({ event, allPlayers, initial }: {
                 Generar ronda {(round?.number ?? 0) + 1}
               </button>
             )}
-            {event.status !== "finished" && isLast && lastDone && (
-              <button className="pri" disabled={pending} onClick={() => start(async () => {
-                const r = await closeEvent(event.id);
-                if ("error" in r && r.error) return setMsg(r.error);
-                setMsg(`Fecha cerrada: puestos y créditos asignados${avisos("sent" in r ? r.sent : 0)}`);
-              })}>
-                Cerrar fecha y asignar créditos
-              </button>
-            )}
           </div>
+          {canClose && (
+            <>
+              <p style={{ margin: "12px 0 0" }}><b>Esta fecha ya se jugó y sigue abierta.</b> Hasta que la cierres no suma a la tabla ni reparte créditos.</p>
+              <CloseReview
+                eventId={event.id}
+                onClosed={(sent) => setMsg(`Fecha cerrada: puestos y créditos asignados${avisos(sent)}`)}
+              />
+            </>
+          )}
           {msg && <p className="note" role="status">{msg}</p>}
         </section>
 

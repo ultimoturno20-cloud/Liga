@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { LeagueTag } from "@/components/LeagueTag";
+import { UnclosedEvents } from "@/components/UnclosedEvents";
 import { createClient } from "@/lib/supabase/server";
-import { getLeagues, requireStaff } from "@/lib/data";
+import { getLeagues, getUnclosedEvents, requireStaff } from "@/lib/data";
 import { money } from "@/lib/format";
 import { adjustCredits, createLeague } from "./actions";
 import { LeagueForm } from "./LeagueForm";
@@ -23,15 +24,17 @@ const STATUS = { upcoming: "Próxima", active: "En curso", finished: "Terminada"
 async function Content() {
   await requireStaff();
   const supabase = await createClient();
-  const [leagues, { data: players }, { data: balances }] = await Promise.all([
+  const [leagues, { data: players }, { data: balances }, unclosed] = await Promise.all([
     getLeagues(),
     supabase.from("players").select("id, display_name").order("display_name"),
     supabase.from("credit_balances").select("player_id, balance"),
+    getUnclosedEvents(),
   ]);
   const bal = new Map((balances ?? []).map((b) => [b.player_id, b.balance]));
   return (
     <>
       <div className="hero"><div><p className="note" style={{ margin: "0 0 6px" }}>Panel del organizador</p><h1>Ligas y créditos</h1></div><div className="row"><Link className="btn" href="/panel/usuarios">Usuarios</Link><Link className="btn" href="/panel/catalogo">Catálogo</Link><Link className="btn" href="/sumate/cartel">Cartel con QR</Link><Link className="btn" href="/panel/pc">PC del local</Link><Link className="btn" href="/panel/reportes">Ver reportes</Link></div></div>
+      <UnclosedEvents events={unclosed} />
       <div className="grid">
         <div>
           <section className="card">

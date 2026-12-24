@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { eventStandings, getCurrentUser, getEventSnapshot, toMatchLike } from "@/lib/data";
 import { pairNextRound, suggestedRounds, type Result } from "@/lib/swiss";
-import type { TomTournament } from "@/lib/tom";
+import type { TomStanding, TomTournament } from "@/lib/tom";
+import { reviewClose, type CloseReview } from "@/lib/closeReview";
 import { checkinNotice, newEventNotice, resultNotices } from "@/lib/notices";
 import { byPlayerToProfile, pushToAll, pushToProfiles } from "@/lib/notify";
 import { notifyRound, syncTomEvent } from "@/lib/tomImport";
@@ -219,18 +220,50 @@ export async function confirmMatch(matchId: string, result: Result) {
   return { ok: true };
 }
 
-export async function closeEvent(eventId: string) {
+/** Qué falta, qué conviene mirar y el top 8 que va a quedar si se cierra la fecha ahora. No cambia nada. */
+export async function reviewCloseEvent(eventId: string): Promise<CloseReview | { error: string }> {
+  const { supabase } = await staff();
+  const [snap, { data: ev }, { data: file }, { data: users, error: usersErr }] = await Promise.all([
+    getEventSnapshot(eventId),
+    supabase.from("events").select("status, total_rounds, tom_sanction_id, credit_prizes, leagues(credit_prizes, top_cut)").eq("id", eventId).maybeSingle(),
+    supabase.from("event_tom_files").select("received_at, standings").eq("event_id", eventId).maybeSingle(),
+    supabase.rpc("staff_users").select("player_id, pokemon_id").not("pokemon_id", "is", null),
+  ]);
+  if (!ev) return { error: "Fecha inexistente" };
+  if (usersErr) return { error: usersErr.message };
+  if (ev.status === "finished") return { error: "La fecha ya está cerrada." };
+  const league = ev.leagues as unknown as { credit_prizes: number[]; top_cut: number } | null;
+  return reviewClose({
+    table: eventStandings(snap),
+    matches: toMatchLike(snap.matches, snap.rounds),
+    totalRounds: ev.total_rounds,
+    prizes: eventPrizes(ev.credit_prizes, league?.credit_prizes),
+    topCut: league?.top_cut ?? 0,
+    fromTom: !!ev.tom_sanction_id,
+    tom: file ? { receivedAt: file.received_at, standings: file.standings as TomStanding[] } : null,
+    pokemonIds: new Map(((users ?? []) as { player_id: string; pokemon_id: string }[]).map((p) => [p.player_id, p.pokemon_id])),
+  });
+}
+
+/** `reviewed` es lo que vio el organizador en la revisión: si cambió el orden o los créditos, no se cierra. */
+export async function closeEvent(eventId: string, reviewed?: Pick<CloseReview, "order" | "prizes">) {
   const { user, supabase } = await staff();
   const snap = await getEventSnapshot(eventId);
   if (snap.matches.some((m) => m.player2_id && !m.confirmed)) return { error: "Hay resultados sin confirmar." };
   const { data: ev } = await supabase.from("events").select("*, leagues(credit_prizes)").eq("id", eventId).single();
   if (!ev) return { error: "Fecha inexistente" };
   if (ev.status === "finished") return { error: "La fecha ya está cerrada." };
+  const prizes = eventPrizes(ev.credit_prizes, ev.leagues?.credit_prizes);
+  if (reviewed && reviewed.prizes.join() !== prizes.join()) {
+    return { error: "Los créditos por puesto cambiaron. Revisá la fecha de nuevo antes de cerrar." };
+  }
   const table = eventStandings(snap);
+  if (reviewed && reviewed.order.join() !== table.map((r) => r.id).join()) {
+    return { error: "La tabla cambió mientras la revisabas. Revisala de nuevo antes de cerrar." };
+  }
   for (const [i, r] of table.entries()) {
     await supabase.from("event_players").update({ final_rank: i + 1 }).eq("event_id", eventId).eq("player_id", r.id);
   }
-  const prizes = eventPrizes(ev.credit_prizes, ev.leagues?.credit_prizes);
   const tx = table
     .slice(0, prizes.length)
     .map((r, i) => ({
@@ -253,7 +286,7 @@ export async function closeEvent(eventId: string) {
     new Map(tx.map((t) => [t.player_id, t.amount])),
   );
   const sent = await pushToProfiles(supabase, await byPlayerToProfile(supabase, notices));
-  return { ok: true, credited: tx.length, sent };
+  return { ok: true as const, credited: tx.length, sent };
 }
 
 export async function adjustCredits(f: FormData) {

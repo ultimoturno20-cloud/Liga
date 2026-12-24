@@ -5,6 +5,7 @@ import { isConfigured } from "./supabase/env";
 import { avatarUrl } from "./avatar";
 import type { CurrentUser, EventRow, League, Match, Player, Round } from "./types";
 import { seasonTable, standings, type MatchLike } from "./swiss";
+import { playedButOpen } from "./closeReview";
 import type { PlayedMatch } from "./stats";
 import type { MyRegistration, Signup } from "./registration";
 import { paymentRows } from "./payments";
@@ -111,6 +112,35 @@ export function eventStandings(snapshot: Awaited<ReturnType<typeof getEventSnaps
     snapshot.players.map((p) => ({ id: p.id, name: p.display_name, dropped: p.dropped })),
     toMatchLike(snapshot.matches, snapshot.rounds),
   );
+}
+
+/** Fechas de ligas sin terminar que ya se jugaron y siguen abiertas. */
+export async function getUnclosedEvents(leagueId?: string) {
+  const supabase = await createClient();
+  let q = supabase
+    .from("events")
+    .select("id, number, starts_at, status, total_rounds, leagues!inner(name, status), rounds(id), matches(player2_id, confirmed)")
+    .neq("status", "finished")
+    .neq("leagues.status", "finished")
+    .order("starts_at");
+  if (leagueId) q = q.eq("league_id", leagueId);
+  const { data } = await q;
+  type Row = Pick<EventRow, "id" | "number" | "starts_at" | "status" | "total_rounds"> & {
+    leagues: { name: string };
+    rounds: { id: string }[];
+    matches: { player2_id: string | null; confirmed: boolean }[];
+  };
+  return ((data ?? []) as unknown as Row[])
+    .filter((e) =>
+      playedButOpen({
+        status: e.status,
+        startsAt: e.starts_at,
+        totalRounds: e.total_rounds,
+        rounds: e.rounds.length,
+        pending: e.matches.filter((m) => m.player2_id && !m.confirmed).length,
+      }),
+    )
+    .map((e) => ({ id: e.id, number: e.number, startsAt: e.starts_at, league: e.leagues.name }));
 }
 
 type MatchRow = { event_id: string; player1_id: string; player2_id: string | null; result: Match["result"]; confirmed: boolean; rounds: { number: number } | null };
