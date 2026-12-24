@@ -64,6 +64,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           </h1>
         </div>
         <div className="row">
+          {(event.entry_fee ?? 0) > 0 && <Link className="btn" href={`/panel/fechas/${id}/pagos`}>Pagos</Link>}
           <Link className="btn" href={`/tv/${id}`} target="_blank">Pantalla para TV</Link>
           {event.status !== "finished" && <a className="btn" href="#flyer">Flyer para Instagram</a>}
           {event.status === "finished" && <a className="btn pri" href={`/compartir/${id}/top8`} target="_blank">Imagen del top 8</a>}
