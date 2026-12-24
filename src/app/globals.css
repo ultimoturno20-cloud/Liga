@@ -306,6 +306,14 @@ button.danger{min-height:34px;padding:0 12px;font-size:14px;background:#e3261b;b
 .paylist .acts button.ghost{min-height:44px;font-size:14px}
 .paylist li.paid .who b{color:var(--mute)}
 
+/* Panel → Usuarios: cuentas que parecen ser del mismo jugador */
+#duplicados{scroll-margin-top:180px}
+.dup{display:grid;gap:12px;padding:16px 0;border-top:1px solid var(--line)}
+.dup-pair{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.dup-pair>div{display:grid;gap:2px;align-content:start;overflow-wrap:anywhere}
+.dup ul{margin:8px 0 0;padding-inline-start:20px;font-size:15px}
+.dup .row button{flex:0 1 auto}
+.dup-off{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:8px 0}
+
 /* Reclamar perfil y cartel para el local */
 .hint{flex-wrap:wrap}.hint .txt{flex:1 1 200px}
 .claim{margin:0 0 20px;border-color:rgba(255,210,63,.45)}

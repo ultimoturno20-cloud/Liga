@@ -5,7 +5,9 @@ import { LeagueTag } from "@/components/LeagueTag";
 import { UnclosedEvents } from "@/components/UnclosedEvents";
 import { createClient } from "@/lib/supabase/server";
 import { getLeagues, getUnclosedEvents, requireStaff } from "@/lib/data";
+import { getDuplicates } from "@/lib/duplicatesData";
 import { money } from "@/lib/format";
+import type { StaffUser } from "@/lib/users";
 import { adjustCredits, createLeague } from "./actions";
 import { LeagueForm } from "./LeagueForm";
 
@@ -35,6 +37,7 @@ async function Content() {
     <>
       <div className="hero"><div><p className="note" style={{ margin: "0 0 6px" }}>Panel del organizador</p><h1>Ligas y créditos</h1></div><div className="row"><Link className="btn" href="/panel/usuarios">Usuarios</Link><Link className="btn" href="/panel/catalogo">Catálogo</Link><Link className="btn" href="/sumate/cartel">Cartel con QR</Link><Link className="btn" href="/panel/pc">PC del local</Link><Link className="btn" href="/panel/reportes">Ver reportes</Link></div></div>
       <UnclosedEvents events={unclosed} />
+      <Suspense fallback={null}><DuplicatesNotice /></Suspense>
       <div className="grid">
         <div>
           <section className="card">
@@ -78,5 +81,20 @@ async function Content() {
         </section>
       </div>
     </>
+  );
+}
+
+/** Aviso si hay cuentas que parecen ser del mismo jugador. */
+async function DuplicatesNotice() {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("staff_users");
+  const { open } = await getDuplicates(supabase, (data ?? []) as StaffUser[]);
+  const n = new Set(open.map((s) => s.account.player_id)).size;
+  if (!n) return null;
+  return (
+    <section className="card" style={{ marginBottom: 20, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
+      <span>{n === 1 ? "Hay una cuenta que puede ser de un jugador que ya jugó sin cuenta." : `Hay ${n} cuentas que pueden ser de jugadores que ya jugaron sin cuenta.`}</span>
+      <Link className="btn" href="/panel/usuarios#duplicados">Revisar</Link>
+    </section>
   );
 }
