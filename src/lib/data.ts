@@ -7,6 +7,7 @@ import type { CurrentUser, EventRow, League, Match, Player, Round } from "./type
 import { seasonTable, standings, type MatchLike } from "./swiss";
 import type { PlayedMatch } from "./stats";
 import type { MyRegistration, Signup } from "./registration";
+import { paymentRows } from "./payments";
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!isConfigured) return null;
@@ -199,5 +200,30 @@ export async function getEventRegistration(event: EventRow, league: League, play
     open: event.registration_open ?? true,
     alias: league.payment_alias ?? null,
     balance: (credit as { balance: number } | null)?.balance ?? 0,
+  };
+}
+
+/** Quién pagó la entrada de una fecha: los que juegan (check-in, TOM) y los anotados online. */
+export async function getEventPayments(eventId: string, status: EventRow["status"]) {
+  const supabase = await createClient();
+  const [players, regs, pays] = await Promise.all([
+    supabase.from("event_players").select("checked_in, players(id, display_name)").eq("event_id", eventId),
+    supabase
+      .from("event_registrations")
+      .select("player_id, status, payment, paid, paid_amount, transfer_ref, players(display_name)")
+      .eq("event_id", eventId),
+    supabase.from("event_payments").select("player_id, method, amount").eq("event_id", eventId),
+  ]);
+  type Input = Parameters<typeof paymentRows>[0];
+  type P = { checked_in: boolean; players: { id: string; display_name: string } };
+  type R = Omit<Input["registrations"][number], "display_name"> & { players: { display_name: string } };
+  return {
+    error: (players.error ?? regs.error ?? pays.error)?.message ?? null,
+    rows: paymentRows({
+      started: status === "running" || status === "finished",
+      players: ((players.data ?? []) as unknown as P[]).map((p) => ({ ...p.players, checked_in: p.checked_in })),
+      registrations: ((regs.data ?? []) as unknown as R[]).map(({ players: p, ...r }) => ({ ...r, display_name: p.display_name })),
+      payments: (pays.data ?? []) as Input["payments"],
+    }),
   };
 }

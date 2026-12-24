@@ -16,6 +16,7 @@ Plataforma de las ligas de Pokémon TCG de Ultimo Turno: la liga presencial de l
 - **«¿Sos vos?».** El perfil de un jugador sin cuenta lo invita a registrarse con su Player ID y quedarse con su historial. `/sumate` explica qué es el Player ID y Panel → Cartel con QR (`/sumate/cartel`) tiene un A4 para imprimir. El link nunca lleva el Player ID, y ese número solo lo leen su dueño (`my_pokemon_id()`) y el staff (`staff_users()`).
 - **Panel del organizador.** Ligas, fechas, check-in, generar rondas, confirmar o corregir resultados, cerrar la fecha.
 - **Inscripción online a las fechas.** Los jugadores se anotan desde la página de la liga, con cupo por fecha (si se llena, lista de espera que avanza sola cuando alguien se baja o se agranda el cupo). Si la fecha tiene entrada, pueden pagarla antes con créditos de tienda (se devuelven si se bajan) o por transferencia al alias de la liga (el organizador la confirma). En Panel → fecha se ven inscriptos, pagos y se los pasa al check-in.
+- **Pagos de la fecha.** Panel → fecha → Pagos lista a todos los jugadores (anotados online, QR y TOM) para marcar desde el celular quién pagó en efectivo o por transferencia, con el total cobrado y lo que falta.
 - **Check-in con QR.** Cada fecha tiene un código QR para que los jugadores se anoten al llegar.
 - **Pantalla para TV.** `/tv/<id de la fecha>` muestra los emparejamientos en grande, ordenados por nombre, con el reloj.
 - **Perfil de jugador.** Historial, récord, % de victorias, rivales frecuentes e insignias.
