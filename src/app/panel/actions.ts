@@ -10,6 +10,7 @@ import { byPlayerToProfile, pushToAll, pushToProfiles } from "@/lib/notify";
 import { notifyRound, syncTomEvent } from "@/lib/tomImport";
 import { hashStoreToken, newStoreToken } from "@/lib/storeToken";
 import { parseCapacity, parseFee } from "@/lib/registration";
+import type { PayMethod } from "@/lib/payments";
 
 async function staff() {
   const user = await getCurrentUser();
@@ -384,6 +385,15 @@ export async function setRegistrationPaid(eventId: string, playerId: string, pai
   if (error) return { error: error.message };
   revalidatePath(`/panel/fechas/${eventId}`);
   return { ok: true as const };
+}
+
+/** Marca la entrada de cualquier jugador de la fecha (anotado online o no) como paga, o la desmarca con null. */
+export async function setEntryPayment(eventId: string, playerId: string, method: PayMethod | null): Promise<{ error?: string; ok?: true }> {
+  const { supabase } = await staff();
+  const { error } = await supabase.rpc("set_entry_payment", { p_event: eventId, p_player: playerId, p_method: method });
+  if (error) return { error: error.message };
+  revalidatePath(`/panel/fechas/${eventId}`, "layout");
+  return { ok: true };
 }
 
 /** Da de baja una inscripción (devuelve créditos si pagó con créditos y sube al primero en espera). */

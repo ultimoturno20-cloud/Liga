@@ -51,7 +51,7 @@ export function RegistrationAdmin({ eventId, status, capacity, leagueCapacity, f
     });
 
   return (
-    <section className="card" style={{ marginTop: 20 }}>
+    <section className="card" id="inscripcion" style={{ marginTop: 20 }}>
       <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
         <h3 style={{ margin: 0 }}>Inscripción online</h3>
         <span className="pill">{open ? capacityLabel(signups, effectiveCap) : "Cerrada"}</span>
