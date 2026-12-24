@@ -281,3 +281,11 @@ button.danger{min-height:34px;padding:0 12px;font-size:14px;background:#e3261b;b
 .fechas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .fechas a{padding:6px 12px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:inherit;font-size:14px}
 .fechas a[aria-current="page"]{border-color:var(--red);background:var(--panel2)}
+
+/* Panel → Usuarios: cuentas que parecen ser del mismo jugador */
+#duplicados{scroll-margin-top:180px}
+.dup{display:grid;gap:12px;padding:16px 0;border-top:1px solid var(--line)}
+.dup-pair{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.dup-pair>div{display:grid;gap:2px;align-content:start;overflow-wrap:anywhere}
+.dup ul{margin:8px 0 0;padding-inline-start:20px;font-size:15px}
+.dup .row button{flex:0 1 auto}
+.dup-off{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:8px 0}

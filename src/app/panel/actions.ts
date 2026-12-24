@@ -419,6 +419,18 @@ export async function linkPlayer(accountPlayerId: string, unlinkedId: string) {
   redirect(`/panel/usuarios/${data as string}`);
 }
 
+/** Descarta una sugerencia de cuentas duplicadas (o la vuelve a mostrar). No cambia a los jugadores. */
+export async function dismissDuplicate(accountPlayerId: string, unlinkedId: string, dismissed: boolean) {
+  const { supabase } = await staff();
+  const pair = { account_player_id: accountPlayerId, unlinked_player_id: unlinkedId };
+  const { error } = dismissed
+    ? await supabase.from("duplicate_dismissals").upsert(pair, { onConflict: "account_player_id,unlinked_player_id", ignoreDuplicates: true })
+    : await supabase.from("duplicate_dismissals").delete().match(pair);
+  if (error) return { error: "No pudimos guardarlo. Probá de nuevo." };
+  revalidatePath("/panel", "layout");
+  return { ok: true as const };
+}
+
 // El organizador carga o corrige la lista de cualquier jugador, también con la fecha terminada.
 export async function saveDecklistAdmin(eventId: string, playerId: string, archetype: string, list: string) {
   const { supabase } = await staff();
