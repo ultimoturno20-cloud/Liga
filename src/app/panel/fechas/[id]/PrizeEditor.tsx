@@ -32,7 +32,7 @@ export function PrizeEditor({ eventId, own, league, players, fee }: {
   const save = (value: number[] | null, ok: string) =>
     start(async () => {
       const r = await saveEventPrizes(eventId, value);
-      if ("error" in r) return setMsg(r.error);
+      if ("error" in r) return setMsg(r.error ?? "No se pudo guardar.");
       setDraft(null);
       setMsg(ok);
     });
