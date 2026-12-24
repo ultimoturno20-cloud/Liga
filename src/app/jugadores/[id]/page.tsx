@@ -12,6 +12,7 @@ import { fmtDateShort } from "@/lib/format";
 import { avatarUrl } from "@/lib/avatar";
 import { computeBadges } from "@/lib/badges";
 import { PlayerTitle } from "@/components/PlayerTitle";
+import { ClaimCard } from "./ClaimCard";
 import { FounderButton } from "./FounderButton";
 import { playerRecord, winRate } from "@/lib/stats";
 import { playerStats } from "@/lib/playerStats";
@@ -21,10 +22,10 @@ export const metadata: Metadata = { title: "Jugador" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default function PlayerPage({ params }: PageProps<"/jugadores/[id]">) {
+export default function PlayerPage({ params, searchParams }: PageProps<"/jugadores/[id]">) {
   return (
     <Suspense fallback={<p className="empty">Cargando jugador…</p>}>
-      <Content params={params} />
+      <Content params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -39,8 +40,12 @@ type EventInfo = {
 const STREAK_LETTER = { w: "V", l: "D", t: "E" } as const;
 const STREAK_WORD = { w: "victoria", l: "derrota", t: "empate" } as const;
 
-async function Content({ params }: { params: Promise<{ id: string }> }) {
+async function Content({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
+  const returning = (await searchParams).reclamo === "1";
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
   const [{ data: player }, { data: eps }, matches, { data: decks }, user] = await Promise.all([
@@ -116,6 +121,15 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           {user?.isStaff && <FounderButton playerId={id} founder={player.founder} />}
         </div>
       </div>
+
+      <ClaimCard
+        playerId={id}
+        name={player.display_name}
+        hasAccount={!!player.profile_id}
+        viewer={user ? (user.isStaff ? "staff" : "player") : "guest"}
+        isMe={isMe}
+        returning={returning}
+      />
 
       {isMe && <PushToggle />}
 

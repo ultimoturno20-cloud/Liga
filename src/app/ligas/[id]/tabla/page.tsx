@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ClaimHint } from "@/components/ClaimHint";
 import { LeagueTag } from "@/components/LeagueTag";
 import { PlayerLink } from "@/components/PlayerLink";
 import { eventStandings, getCurrentUser, getEventSnapshot, getLeague, getLeagueEvents, getSeasonStandings, getSeasonTable } from "@/lib/data";
@@ -62,6 +63,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           </div>
         </section>
       )}
+      {!user && season.length > 0 && <ClaimHint />}
       <div className="grid">
         <section className="card" style={{ margin: 0 }}>
           <h3>Tabla de la temporada</h3>

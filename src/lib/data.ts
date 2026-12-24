@@ -79,7 +79,7 @@ export async function getEventSnapshot(eventId: string) {
   const [{ data: eps }, { data: rounds }, { data: matches }] = await Promise.all([
     supabase
       .from("event_players")
-      .select("player_id, checked_in, dropped, final_rank, players(id, display_name, tcg_live_user, pokemon_id, profile_id)")
+      .select("player_id, checked_in, dropped, final_rank, players(id, display_name, tcg_live_user, profile_id)")
       .eq("event_id", eventId),
     supabase.from("rounds").select("*").eq("event_id", eventId).order("number"),
     supabase.from("matches").select("*").eq("event_id", eventId),
