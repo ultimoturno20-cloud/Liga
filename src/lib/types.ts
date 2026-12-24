@@ -42,7 +42,6 @@ export interface Player {
   id: string;
   profile_id: string | null;
   display_name: string;
-  pokemon_id: string | null;
   tcg_live_user: string | null;
   founder?: boolean;
   avatar_path?: string | null;

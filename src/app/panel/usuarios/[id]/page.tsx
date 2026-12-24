@@ -34,7 +34,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
       .select("id, amount, reason, created_at, leagues(name), profiles!credit_transactions_created_by_fkey(display_name)")
       .eq("player_id", id)
       .order("created_at", { ascending: false }),
-    supabase.from("players").select("id, display_name, pokemon_id").is("profile_id", null).order("display_name"),
+    supabase.rpc("staff_users").is("profile_id", null).order("display_name"),
   ]);
   const u = found as StaffUser | null;
   if (!u) notFound();
@@ -98,7 +98,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
             <section className="card">
               <h3>Unir con un jugador sin cuenta</h3>
               <p className="note">Si este jugador ya jugó antes de crearse la cuenta (por ejemplo, importado de TOM) y no se vinculó solo, unilo acá: queda un solo jugador con el historial, los créditos y la cuenta. Si tienen Player ID distinto, queda el del jugador sin cuenta.</p>
-              <LinkPlayer playerId={id} options={unlinked ?? []} />
+              <LinkPlayer playerId={id} options={((unlinked ?? []) as StaffUser[]).flatMap((p) => (p.player_id ? [{ id: p.player_id, display_name: p.display_name, pokemon_id: p.pokemon_id }] : []))} />
             </section>
           )}
           <section className="card">
