@@ -4,12 +4,14 @@ import { Suspense } from "react";
 import { LeagueTag } from "@/components/LeagueTag";
 import { createClient } from "@/lib/supabase/server";
 import { getEventSnapshot, requireStaff } from "@/lib/data";
+import { playedButOpen } from "@/lib/closeReview";
 import { defaultTag, flyerDate } from "@/lib/flyer";
 import { fmtDate } from "@/lib/format";
 import type { EventRow, League } from "@/lib/types";
 import { EventControl } from "./EventControl";
 import { FlyerMaker } from "./FlyerMaker";
 import { DeckAdmin } from "./DeckAdmin";
+import { PrizeEditor } from "./PrizeEditor";
 import { RegistrationAdmin, type AdminRegistration } from "./RegistrationAdmin";
 
 export default function EventPanelPage({ params }: PageProps<"/panel/fechas/[id]">) {
@@ -41,6 +43,15 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const regs: AdminRegistration[] = ((regRows ?? []) as unknown as (Omit<AdminRegistration, "display_name"> & { players: { display_name: string } })[])
     .map(({ players, ...r }) => ({ ...r, display_name: players.display_name }));
   const suggestions = [...new Set((names ?? []).map((d) => d.archetype as string))].sort();
+  const stale = playedButOpen({
+    status: event.status,
+    startsAt: event.starts_at,
+    totalRounds: event.total_rounds,
+    rounds: snap.rounds.length,
+    pending: snap.matches.filter((m) => m.player2_id && !m.confirmed).length,
+  });
+  // Para proponer los créditos: los que llegaron o, antes del check-in, los inscriptos.
+  const playing = snap.players.filter((p) => p.checked_in).length || snap.players.length || regs.filter((r) => r.status === "registered").length;
   return (
     <>
       <div className="hero">
@@ -53,13 +64,14 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           </h1>
         </div>
         <div className="row">
+          {(event.entry_fee ?? 0) > 0 && <Link className="btn" href={`/panel/fechas/${id}/pagos`}>Pagos</Link>}
           <Link className="btn" href={`/tv/${id}`} target="_blank">Pantalla para TV</Link>
           {event.status !== "finished" && <a className="btn" href="#flyer">Flyer para Instagram</a>}
           {event.status === "finished" && <a className="btn pri" href={`/compartir/${id}/top8`} target="_blank">Imagen del top 8</a>}
         </div>
       </div>
       <EventControl
-        event={{ id, status: event.status, total_rounds: event.total_rounds, checkin_code: event.checkin_code, ends: null, tom: (event as { tom_sanction_id?: string | null }).tom_sanction_id ?? null }}
+        event={{ id, status: event.status, total_rounds: event.total_rounds, checkin_code: event.checkin_code, stale, ends: null, tom: (event as { tom_sanction_id?: string | null }).tom_sanction_id ?? null }}
         allPlayers={all ?? []}
         initial={{
           players: snap.players.map((p) => ({ id: p.id, display_name: p.display_name, tcg_live_user: p.tcg_live_user, dropped: p.dropped, checked_in: p.checked_in })),
@@ -77,6 +89,15 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
           open={event.registration_open ?? true}
           regs={regs}
           checkedIn={snap.players.filter((p) => p.checked_in).map((p) => p.id)}
+        />
+      )}
+      {event.status !== "finished" && (
+        <PrizeEditor
+          eventId={id}
+          own={event.credit_prizes ?? null}
+          league={event.leagues.credit_prizes ?? []}
+          players={playing}
+          fee={event.entry_fee ?? 0}
         />
       )}
       <DeckAdmin

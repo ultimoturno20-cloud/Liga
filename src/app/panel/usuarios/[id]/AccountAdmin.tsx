@@ -16,7 +16,7 @@ export function RenamePlayer({ playerId, name }: { playerId: string; name: strin
         const value = String(new FormData(e.currentTarget).get("name"));
         start(async () => {
           const r = await staffRenamePlayer(playerId, value);
-          setMsg("error" in r ? { text: r.error } : { ok: true, text: "Nombre cambiado" });
+          setMsg("error" in r ? { text: r.error ?? "No pudimos cambiarlo." } : { ok: true, text: "Nombre cambiado" });
         });
       }}
     >

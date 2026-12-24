@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { LeagueTag } from "@/components/LeagueTag";
-import { getLeague, getLeagueEvents, requireStaff } from "@/lib/data";
+import { UnclosedEvents } from "@/components/UnclosedEvents";
+import { getLeague, getLeagueEvents, getUnclosedEvents, requireStaff } from "@/lib/data";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { updateLeague } from "../../actions";
 import { LeagueForm } from "../../LeagueForm";
@@ -24,7 +25,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const league = await getLeague(id);
   if (!league) notFound();
-  const events = await getLeagueEvents(id);
+  const [events, unclosed] = await Promise.all([getLeagueEvents(id), getUnclosedEvents(id)]);
   return (
     <>
       <div className="hero">
@@ -34,6 +35,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
         </div>
         <Link className="btn" href={`/ligas/${league.id}`}>Ver como jugador</Link>
       </div>
+      <UnclosedEvents events={unclosed} />
       <div className="grid">
         <div>
           <section className="card">
